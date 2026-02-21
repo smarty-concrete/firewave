@@ -1,0 +1,2997 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Firewave</title>
+    <style>
+        /* Tailwind-like utilities (no CDN – production-safe) */
+        .text-2xl { font-size: 1.5rem; line-height: 2rem; }
+        .text-sm { font-size: 0.875rem; line-height: 1.25rem; }
+        .font-black { font-weight: 900; }
+        .font-bold { font-weight: 700; }
+        .text-cyan-400 { color: #22d3ee; }
+        .text-emerald-400 { color: #34d399; }
+        .text-slate-300 { color: #cbd5e1; }
+        .text-white { color: #fff; }
+        .uppercase { text-transform: uppercase; }
+        .italic { font-style: italic; }
+        .underline { text-decoration: underline; }
+        .mb-2 { margin-bottom: 0.5rem; }
+        .mb-4 { margin-bottom: 1rem; }
+        .opacity-50 { opacity: 0.5; }
+        .tracking-wider { letter-spacing: 0.05em; }
+        .flex { display: flex; }
+        .items-center { align-items: center; }
+        .gap-2 { gap: 0.5rem; }
+        .cursor-pointer { cursor: pointer; }
+    </style>
+    <style>
+        body {
+            background: radial-gradient(ellipse 80% 80% at 50% 50%, #0f172a 0%, #020617 100%);
+            margin: 0;
+            overflow: hidden;
+            touch-action: none;
+            font-family: system-ui, -apple-system, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            width: 100vw;
+        }
+        #game-container {
+            position: relative;
+            box-shadow: 0 0 100px rgba(0,0,0,0.9), 0 0 40px rgba(56, 189, 248, 0.12);
+            background: linear-gradient(180deg, #0f172a 0%, #020617 100%);
+            overflow: hidden;
+            transition: filter 0.08s ease-out;
+        }
+        #freeze-overlay {
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(180deg, rgba(96, 165, 250, 0.25) 0%, rgba(96, 165, 250, 0.4) 50%, rgba(96, 165, 250, 0.25) 100%);
+            pointer-events: none;
+            z-index: 15;
+            opacity: 0;
+            transition: opacity 0.08s ease-out;
+        }
+        canvas {
+            display: block;
+        }
+        #ui {
+            position: absolute;
+            top: 2%;
+            width: 100%;
+            display: flex;
+            justify-content: space-between;
+            padding: 0 5%;
+            pointer-events: none;
+            z-index: 20;
+        }
+        #pause-btn {
+            position: absolute;
+            top: 12px;
+            right: 12px;
+            z-index: 25;
+            width: 48px;
+            height: 48px;
+            border-radius: 50%;
+            border: 2px solid rgba(56, 189, 248, 0.5);
+            background: linear-gradient(135deg, rgba(30, 41, 59, 0.95) 0%, rgba(15, 23, 42, 0.95) 100%);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 0;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.4), 0 0 20px rgba(56, 189, 248, 0.15);
+            -webkit-tap-highlight-color: transparent;
+        }
+        #pause-btn:hover {
+            border-color: rgba(56, 189, 248, 0.9);
+            box-shadow: 0 0 24px rgba(56, 189, 248, 0.3);
+        }
+        #pause-btn:active {
+            transform: scale(0.96);
+        }
+        #pause-btn svg {
+            width: 22px;
+            height: 22px;
+            fill: rgba(255,255,255,0.95);
+        }
+        #debug-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            z-index: 92;
+            pointer-events: none;
+        }
+        .stat {
+            background: linear-gradient(135deg, rgba(30, 41, 59, 0.95) 0%, rgba(15, 23, 42, 0.95) 100%);
+            padding: 8px 18px;
+            border-radius: 14px;
+            border: 1px solid rgba(56, 189, 248, 0.25);
+            color: white;
+            text-align: center;
+            backdrop-filter: blur(6px);
+            min-width: 100px;
+            box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 0 20px rgba(56, 189, 248, 0.15);
+        }
+        #balls-bar-wrapper {
+            position: absolute;
+            bottom: 16px;
+            left: 0;
+            right: 0;
+            width: 100%;
+            height: 14px;
+            background: rgba(255,255,255,0.1);
+            overflow: hidden;
+            z-index: 20;
+            pointer-events: none;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 0 8px;
+            box-sizing: border-box;
+        }
+        #balls-bar-fill {
+            flex: 1;
+            height: 8px;
+            background: rgba(255,255,255,0.2);
+            border-radius: 4px;
+            overflow: hidden;
+        }
+        #balls-bar-fill-inner {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, #34d399 0%, #10b981 50%, #059669 100%);
+            border-radius: 4px;
+            transition: width 0.1s linear;
+        }
+        #balls-bar-label {
+            font-size: 0.75rem;
+            font-weight: 700;
+            color: #10b981;
+            min-width: 2.5rem;
+            text-align: right;
+        }
+        #recharge-bar-wrapper {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            width: 100%;
+            height: 16px;
+            background: rgba(255,255,255,0.1);
+            overflow: hidden;
+            z-index: 20;
+            pointer-events: none;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        #recharge-bar-label {
+            position: absolute;
+            left: 0;
+            right: 0;
+            top: 0;
+            bottom: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 10px;
+            font-weight: 700;
+            color: rgba(255,255,255,0.95);
+            text-shadow: 0 0 4px rgba(0,0,0,0.8), 0 1px 2px rgba(0,0,0,0.9);
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            pointer-events: none;
+        }
+        #recharge-bar {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, #34d399 0%, #10b981 100%);
+            transition: width 0.1s linear;
+        }
+        #recharge-bar.recharging {
+            background: linear-gradient(90deg, #60a5fa 0%, #38bdf8 100%);
+        }
+        #recharge-bar.ready {
+            background: linear-gradient(90deg, #34d399 0%, #10b981 100%);
+        }
+        .decor {
+            position: fixed;
+            top: 0;
+            bottom: 0;
+            width: 100%;
+            background: linear-gradient(90deg, #020617 0%, transparent 20%, transparent 80%, #020617 100%);
+            pointer-events: none;
+            z-index: 5;
+        }
+        #tutorial-overlay {
+            position: absolute;
+            inset: 0;
+            background: rgba(2, 6, 23, 0.85);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 100;
+            color: white;
+            padding: 2rem;
+            text-align: center;
+            backdrop-filter: blur(8px);
+        }
+        .tutorial-box {
+            background: linear-gradient(160deg, #1e293b 0%, #0f172a 100%);
+            border: 2px solid #38bdf8;
+            border-radius: 24px;
+            padding: 2rem;
+            max-width: 400px;
+            box-shadow: 0 0 50px rgba(56, 189, 248, 0.35), inset 0 1px 0 rgba(255,255,255,0.05);
+        }
+        .tutorial-btn {
+            margin-top: 1.5rem;
+            background: linear-gradient(180deg, #7dd3fc 0%, #38bdf8 50%, #0ea5e9 100%);
+            color: #020617;
+            font-weight: 800;
+            padding: 0.75rem 2rem;
+            border-radius: 9999px;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            cursor: pointer;
+            transition: all 0.2s;
+            border: 1px solid rgba(255,255,255,0.3);
+        }
+        .tutorial-btn:hover {
+            transform: scale(1.05);
+            box-shadow: 0 0 24px rgba(56, 189, 248, 0.6);
+        }
+        .hidden {
+            display: none !important;
+        }
+        /* Pause menu */
+        #pause-overlay {
+            position: absolute;
+            inset: 0;
+            background: rgba(2, 6, 23, 0.9);
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 90;
+            color: white;
+            padding: 2rem;
+            backdrop-filter: blur(8px);
+        }
+        #pause-overlay.visible {
+            display: flex;
+        }
+        .pause-menu-box {
+            background: linear-gradient(160deg, #1e293b 0%, #0f172a 100%);
+            border: 2px solid #38bdf8;
+            border-radius: 24px;
+            padding: 2rem;
+            max-width: 380px;
+            width: 100%;
+            box-shadow: 0 0 50px rgba(56, 189, 248, 0.35), inset 0 1px 0 rgba(255,255,255,0.05);
+        }
+        .pause-title {
+            font-size: 1.75rem;
+            font-weight: 800;
+            text-align: center;
+            margin-bottom: 1.5rem;
+            color: #38bdf8;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+        .pause-menu-btn {
+            display: block;
+            width: 100%;
+            margin-bottom: 0.75rem;
+            padding: 0.85rem 1.25rem;
+            background: linear-gradient(180deg, rgba(56, 189, 248, 0.25) 0%, rgba(56, 189, 248, 0.15) 100%);
+            border: 2px solid #38bdf8;
+            border-radius: 14px;
+            color: white;
+            font-weight: 700;
+            font-size: 1rem;
+            cursor: pointer;
+            transition: all 0.2s;
+            text-align: center;
+        }
+        .pause-menu-btn:last-child {
+            margin-bottom: 0;
+        }
+        .pause-menu-btn:hover {
+            background: linear-gradient(180deg, rgba(56, 189, 248, 0.45) 0%, rgba(56, 189, 248, 0.3) 100%);
+            transform: scale(1.02);
+            box-shadow: 0 0 20px rgba(56, 189, 248, 0.5);
+        }
+        .pause-volume-row {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            padding: 0.85rem 0;
+            margin-bottom: 0.25rem;
+        }
+        .pause-volume-row span {
+            font-weight: 600;
+            color: white;
+            min-width: 3.5rem;
+        }
+        .pause-volume-bar-wrap {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+        }
+        .pause-volume-bar {
+            flex: 1;
+            height: 10px;
+            -webkit-appearance: none;
+            appearance: none;
+            background: rgba(56, 189, 248, 0.25);
+            border-radius: 5px;
+            outline: none;
+        }
+        .pause-volume-bar::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 22px;
+            height: 22px;
+            border-radius: 50%;
+            background: #38bdf8;
+            cursor: pointer;
+            border: 2px solid white;
+            box-shadow: 0 0 8px rgba(56, 189, 248, 0.5);
+        }
+        .pause-volume-bar::-moz-range-thumb {
+            width: 22px;
+            height: 22px;
+            border-radius: 50%;
+            background: #38bdf8;
+            cursor: pointer;
+            border: 2px solid white;
+            box-shadow: 0 0 8px rgba(56, 189, 248, 0.5);
+        }
+        .pause-volume-percent {
+            font-weight: 700;
+            color: #38bdf8;
+            min-width: 2.5rem;
+            text-align: right;
+        }
+        .pause-quality-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.75rem;
+            margin-top: 0.75rem;
+        }
+        .pause-quality-row span {
+            font-weight: 600;
+            color: #cbd5e1;
+        }
+        .pause-quality-select {
+            flex: 1;
+            max-width: 10rem;
+            padding: 0.4rem 0.5rem;
+            background: rgba(15, 23, 42, 0.9);
+            border: 1px solid rgba(56, 189, 248, 0.4);
+            border-radius: 8px;
+            color: #38bdf8;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        #help-panel {
+            display: none;
+            overflow-y: auto;
+        }
+        #help-panel.visible {
+            display: block;
+        }
+        .help-section {
+            margin-bottom: 1.25rem;
+        }
+        .help-section h3 {
+            font-size: 1rem;
+            color: #38bdf8;
+            margin-bottom: 0.5rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+        .help-section p, .help-section ul {
+            font-size: 0.9rem;
+            color: #cbd5e1;
+            line-height: 1.5;
+            margin: 0;
+        }
+        .help-section ul {
+            padding-left: 1.25rem;
+            margin-top: 0.35rem;
+        }
+        .help-section li {
+            margin-bottom: 0.25rem;
+        }
+        .help-back {
+            margin-top: 1rem;
+            padding: 0.6rem 1rem;
+            background: linear-gradient(180deg, rgba(100, 116, 139, 0.6) 0%, rgba(71, 85, 105, 0.6) 100%);
+            border: 1px solid #64748b;
+            border-radius: 10px;
+            color: white;
+            font-weight: 600;
+            cursor: pointer;
+            width: 100%;
+        }
+        .help-back:hover {
+            background: linear-gradient(180deg, rgba(100, 116, 139, 0.9) 0%, rgba(71, 85, 105, 0.9) 100%);
+            box-shadow: 0 0 12px rgba(100, 116, 139, 0.4);
+        }
+        /* Game Over overlay */
+        #gameover-overlay {
+            position: absolute;
+            inset: 0;
+            background: rgba(2, 6, 23, 0.9);
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 95;
+            color: white;
+            padding: 2rem;
+            backdrop-filter: blur(8px);
+        }
+        #gameover-overlay.visible {
+            display: flex;
+        }
+        .gameover-box {
+            background: linear-gradient(160deg, #1e293b 0%, #0f172a 100%);
+            border: 2px solid #ef4444;
+            border-radius: 24px;
+            padding: 2rem;
+            max-width: 360px;
+            width: 100%;
+            box-shadow: 0 0 50px rgba(239, 68, 68, 0.35), inset 0 1px 0 rgba(255,255,255,0.05);
+            text-align: center;
+        }
+        .gameover-title {
+            font-size: 2rem;
+            font-weight: 800;
+            color: #ef4444;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            margin-bottom: 1rem;
+        }
+        .gameover-score-label {
+            font-size: 0.9rem;
+            color: #94a3b8;
+            margin-bottom: 0.25rem;
+        }
+        .gameover-score-value {
+            font-size: 2.5rem;
+            font-weight: 800;
+            color: #38bdf8;
+            margin-bottom: 1.5rem;
+        }
+        .gameover-btn {
+            display: block;
+            width: 100%;
+            padding: 0.85rem 1.5rem;
+            background: linear-gradient(180deg, #7dd3fc 0%, #38bdf8 50%, #0ea5e9 100%);
+            border: 2px solid #38bdf8;
+            border-radius: 14px;
+            color: #020617;
+            font-weight: 700;
+            font-size: 1.1rem;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .gameover-btn:hover {
+            box-shadow: 0 0 24px rgba(56, 189, 248, 0.6);
+            transform: scale(1.02);
+        }
+        .gameover-btn-continue {
+            background: linear-gradient(180deg, #c4b5fd 0%, #a78bfa 50%, #8b5cf6 100%) !important;
+            border-color: #a78bfa !important;
+            color: #fff !important;
+            margin-bottom: 0.5rem;
+        }
+        .gameover-btn-continue:hover {
+            box-shadow: 0 0 24px rgba(167, 139, 250, 0.6);
+        }
+        .gameover-continue-row {
+            display: none;
+            margin-bottom: 0.75rem;
+        }
+        .gameover-continue-row.visible {
+            display: block;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="decor"></div>
+    <div id="game-container">
+        <!-- Tutorial Overlay -->
+        <div id="tutorial-overlay">
+            <div id="step-1" class="tutorial-box">
+                <h2 class="text-2xl font-black text-cyan-400 mb-4 uppercase">How to Play</h2>
+                <p class="text-slate-300 mb-2">Drag your finger or mouse to <span class="text-white font-bold underline">Aim</span>.</p>
+                <p class="text-slate-300">Release to <span class="text-white font-bold underline">Fire</span> a wave of balls at the blocks.</p>
+                <button onclick="nextTutorial()" class="tutorial-btn">Next</button>
+            </div>
+            <div id="step-2" class="tutorial-box hidden">
+                <h2 class="text-2xl font-black text-emerald-400 mb-4 uppercase">Pro Tip</h2>
+                <p class="text-slate-300 mb-4">Don't wait for every ball to return! As soon as your <span class="text-emerald-400 font-bold">Base</span> recharges, you can fire again from the new landing zone.</p>
+                <p class="text-slate-300 italic text-sm">Keep waves in the air to survive the descent!</p>
+                <button onclick="closeTutorial()" class="tutorial-btn">Got it!</button>
+            </div>
+        </div>
+
+        <!-- Pause menu (Escape) -->
+        <div id="pause-overlay">
+            <div id="pause-menu" class="pause-menu-box">
+                <div class="pause-title">Paused</div>
+                <button id="pause-resume" class="pause-menu-btn">Resume</button>
+                <button id="pause-new-game" class="pause-menu-btn">New Game</button>
+                <button id="pause-help" class="pause-menu-btn">Help</button>
+                <div class="pause-volume-row">
+                    <span>Volume</span>
+                    <div class="pause-volume-bar-wrap">
+                        <input type="range" id="pause-volume-bar" class="pause-volume-bar" min="0" max="100" value="100" title="Volume">
+                        <span id="pause-volume-percent" class="pause-volume-percent">100%</span>
+                    </div>
+                </div>
+                <div class="pause-quality-row">
+                    <span>Quality</span>
+                    <select id="pause-quality" class="pause-quality-select" title="Graphics quality">
+                        <option value="auto">Auto</option>
+                        <option value="low">Low</option>
+                        <option value="high">High</option>
+                    </select>
+                </div>
+                <div class="pause-quality-row">
+                    <label class="flex items-center gap-2 cursor-pointer">
+                        <input type="checkbox" id="pause-widescreen" title="Experimental: expand game to full window width">
+                        <span>Widescreen (experimental)</span>
+                    </label>
+                </div>
+                <div class="pause-quality-row">
+                    <label class="flex items-center gap-2 cursor-pointer">
+                        <input type="checkbox" id="pause-prediction-line" title="Show dashed line predicting ball path when aiming">
+                        <span>Show trajectory</span>
+                    </label>
+                </div>
+            </div>
+            <div id="help-panel" class="pause-menu-box">
+                <div class="pause-title">How to Play</div>
+                <div class="help-section">
+                    <h3>Controls</h3>
+                    <p>Drag your finger or mouse to <strong>Aim</strong>. Release to <strong>Fire</strong> a wave of balls at the blocks. Don't wait for every ball to return—fire again as soon as your Base recharges from the new landing zone. Keep waves in the air to survive!</p>
+                </div>
+                <div class="help-section">
+                    <h3>Power-ups</h3>
+                    <ul>
+                        <li><strong style="color:#60a5fa">Time Freeze</strong> — Blocks stop moving for a few seconds so you can clear the board.</li>
+                        <li><strong style="color:#f472b6">Rewind</strong> — Blocks travel upward for a few seconds, giving you breathing room.</li>
+                        <li><strong style="color:#fbbf24">Lightning Ball</strong> — Balls are surrounded by lightning and deal triple damage to blocks.</li>
+                        <li><strong style="color:#f87171">Penetration</strong> — Balls pass through blocks without bouncing, damaging multiple blocks in a row.</li>
+                        <li><strong style="color:#34d399">Gem</strong> — Instant +150 score when collected.</li>
+                        <li><strong style="color:#a78bfa">One-Way Wall</strong> — A horizontal wall appears at the height you collect it. Balls pass through going up but bounce when going down.</li>
+                        <li><strong style="color:#f97316">Bomb</strong> — On your next launch, the first ball is a bomb. It explodes on contact with any block, destroying every block (including shielded) in the blast radius with spectacular effects.</li>
+                        <li><strong style="color:#64748b">Split Ball</strong> — Every ball currently in the air immediately splits into two. The extra balls are temporary (slate-colored) and do not return to your ammo when they leave the screen.</li>
+                    </ul>
+                </div>
+                <button id="help-back" class="help-back">Back to menu</button>
+            </div>
+        </div>
+
+        <!-- Game Over -->
+        <div id="gameover-overlay">
+            <div class="gameover-box">
+                <div class="gameover-title">Game Over</div>
+                <div class="gameover-score-label">Final Score</div>
+                <div id="gameover-score" class="gameover-score-value">0</div>
+                <div id="gameover-continue-row" class="gameover-continue-row">
+                    <button id="gameover-continue" class="gameover-btn gameover-btn-continue">Continue</button>
+                    <div id="gameover-continues-left" style="font-size: 0.85rem; color: #94a3b8;"></div>
+                </div>
+                <button id="gameover-play-again" class="gameover-btn">Play Again</button>
+            </div>
+        </div>
+
+        <div id="freeze-overlay" aria-hidden="true"></div>
+        <div id="ui">
+            <div class="stat">
+                <div style="font-size: 0.7rem;" class="uppercase opacity-50 font-bold tracking-wider">Score</div>
+                <div id="score" style="font-size: 1.4rem;" class="font-black text-cyan-400">0</div>
+            </div>
+        </div>
+        <button type="button" id="pause-btn" aria-label="Pause game" title="Pause">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>
+        </button>
+        <canvas id="debug-overlay"></canvas>
+        <canvas id="game"></canvas>
+        <div id="balls-bar-wrapper">
+            <div id="balls-bar-fill">
+                <div id="balls-bar-fill-inner"></div>
+            </div>
+            <span id="balls-bar-label">0/3</span>
+        </div>
+        <div id="recharge-bar-wrapper">
+            <div id="recharge-bar"></div>
+            <span id="recharge-bar-label">Reloading</span>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('game');
+        const debugOverlay = document.getElementById('debug-overlay');
+        const debugCtx = debugOverlay.getContext('2d');
+        const container = document.getElementById('game-container');
+        const ctx = canvas.getContext('2d');
+        const scoreEl = document.getElementById('score');
+        const rechargeBarEl = document.getElementById('recharge-bar');
+        const rechargeBarLabel = document.getElementById('recharge-bar-label');
+        const ballsBarFillInner = document.getElementById('balls-bar-fill-inner');
+        const ballsBarLabel = document.getElementById('balls-bar-label');
+        const tutorialOverlay = document.getElementById('tutorial-overlay');
+        const pauseOverlay = document.getElementById('pause-overlay');
+        const pauseMenu = document.getElementById('pause-menu');
+        const helpPanel = document.getElementById('help-panel');
+        const pauseVolumeBar = document.getElementById('pause-volume-bar');
+        const pauseVolumePercent = document.getElementById('pause-volume-percent');
+        const pauseQualitySelect = document.getElementById('pause-quality');
+        const pauseWidescreenCheckbox = document.getElementById('pause-widescreen');
+        const pausePredictionLineCheckbox = document.getElementById('pause-prediction-line');
+        const freezeOverlay = document.getElementById('freeze-overlay');
+        const gameoverOverlay = document.getElementById('gameover-overlay');
+        const gameoverScoreEl = document.getElementById('gameover-score');
+        const gameoverContinueRow = document.getElementById('gameover-continue-row');
+        const gameoverContinueBtn = document.getElementById('gameover-continue');
+        const gameoverContinuesLeftEl = document.getElementById('gameover-continues-left');
+        const gameoverPlayAgainBtn = document.getElementById('gameover-play-again');
+
+        const V_WIDTH_DEFAULT = 1000;
+        const V_HEIGHT = 1777;
+        const COLS_DEFAULT = 7;
+        const ROWS = 12;
+        const WIDESCREEN_BLOCK_SIZE = 140;
+        let V_WIDTH = V_WIDTH_DEFAULT;
+        let COLS = COLS_DEFAULT;
+        
+        const BALL_RADIUS = 15;
+        const BALL_SPEED = 32; 
+        const BOTTOM_MARGIN = 150;
+        const TOP_PADDING = 180; 
+        const DEADZONE = 20;
+
+        const INITIAL_TOP_SPEED = 0.011;
+        const DANGER_ZONE_SPEED = 0.004; 
+        const CATCH_UP_SPEED_EMPTY = 0.06;
+
+        const GLOBAL_COOLDOWN_MAX = 180; 
+        const BALL_RECHARGE_MAX = 60;    
+        const SHIELD_DURATION_MAX = 180;
+        const EFFECT_DURATION_MAX = 180; // 3 seconds (180 frames)
+        const REWIND_DURATION_MAX = 90;  // 1.5 seconds for rewind
+        const REWIND_SPEED = 0.025;      // slower than rollback (0.045)
+        const REWIND_RAMP_FRAMES = 30;   // 0.5 seconds to ramp back to full speed after rewind ends
+        const REWIND_RAMP_DOWN_TO_ZERO_FRAMES = 12;  // ramp downward speed to 0 when rewind starts (~0.2s)
+        const REWIND_RAMP_UP_FRAMES = 10;            // ramp up to full rewind (upward) speed (~0.17s)
+        const REWIND_RAMP_OUT_FRAMES = 12;          // ramp rewind speed back to 0 at end of rewind (~0.2s)
+        const MIN_ROW_VISIBLE_AFTER_REWIND = 1;  // never rewind past this (always leave at least 1 row visible)
+        const FREEZE_RAMP_FRAMES = 14;    // frames to ramp freeze effect in/out (~0.23s at 60fps)
+        const FREEZE_PARTIAL_T = 0.7;     // when freeze active but not enough blocks: 70% slowdown (30% speed)
+        const ROLLBACK_SPEED = 0.045;     // rows per frame when rolling blocks back up on continue
+        const MAX_CONTINUES = 3;
+
+        let scale = 1;
+        let score = 0;
+        let level = 1;
+        let inventory = 3; 
+        let launchX = V_WIDTH / 2;
+        let launchY = V_HEIGHT - BOTTOM_MARGIN;
+        let nextLaunchX = null;
+
+        let blocks = [];
+        let balls = [];
+        let rechargingBalls = [];
+        let particles = [];
+        let powerups = [];
+        let floatingTexts = [];
+        let ballGhosts = []; // { x, y, life, maxLife } — pale ghost where a ball was killed by killer block
+        let oneWayWalls = [];  // { y, timer } — balls pass up through, bounce when going down
+        let blastWaves = [];   // { centerX, centerY, radius, maxRadius, blockSize } — expanding bomb blast
+        let finishLines = []; // { id, row, leftGone, rightGone, breakProgress, breakY } — milestone strips every 10 levels
+        let finishLineLevelsSpawned = {}; // level number -> true when we've spawned that finish line
+        let finishLineNextId = 1;
+        let killerSpawnedForLevel = {}; // level number -> true when we've spawned a killer block this level
+        let ballsKilledByKiller = 0;    // deficit: when > 0, spawn bonus plus blocks more often; bonus plus collection decrements this
+        let levelAnnouncement = null; // { level, until } — "Level N" when finish line at 10,20,30.. is broken
+
+        let isDragging = false;
+        let currentAim = null;
+        let activeFiringAim = null; 
+        let ballsToSpawn = 0;
+        let spawnCooldown = 0;
+        let nextLaunchIsBomb = false;
+        let isLooping = false;
+        let highestRowIndex = 0;
+
+        let globalCooldownCurrent = 0;
+        let shieldTimer = 0;
+        let isSearchingForLandingZone = false;
+
+        let hasStarted = false;
+        let isTutorialActive = true;
+        let paused = false;
+        let gameOver = false;
+        let continuesUsed = 0;
+        let rollingBack = false;
+        let targetRollbackRow = 0;
+        let maxHpSeen = 0;
+        let bombHasSpawnedThisGame = false;
+        let currentTopSpeed = INITIAL_TOP_SPEED;
+        let rewindRampRemaining = 0;  // frames to ramp block speed back up after rewind ends (0.5s)
+        let rewindRampDownToZeroRemaining = 0;  // ramp downward speed to 0 when rewind starts
+        let rewindRampUpRemaining = 0;          // ramp up to full rewind (upward) speed after reaching 0
+
+        // Active Power-up effects
+        const activeEffects = {
+            freeze: 0,
+            bigBall: 0,
+            penetration: 0,
+            rewind: 0
+        };
+        let freezeEffectT = 0;   // 0..1, ramps in/out for block speed (only when isFreezeActive)
+        let freezeVisualT = 0;  // 0..1, ramps in/out for hazy blue + blur (whenever freeze > 0)
+
+        let audioCtx = null;
+        let masterGain = null;
+        let masterFilter = null;
+        let volumeLevel = 1;
+        let qualitySetting = 'auto'; // 'auto' | 'low' | 'high'
+        let widescreenMode = false;   // experimental: fit full width, COLS dynamic
+        let showPredictionLine = false; // trajectory line when aiming; off by default (barrel only)
+        let backgroundThemeIndex = 0; // advances when a finish line is broken (every 10 levels)
+        const BACKGROUND_THEMES = [
+            { body: ['#0f172a', '#020617'], container: ['#0f172a', '#020617'], canvas: ['#1e293b', '#0f172a', '#020617'] },
+            { body: ['#0c1929', '#051018'], container: ['#0c1929', '#051018'], canvas: ['#1a2d3d', '#0c1929', '#051018'] },
+            { body: ['#0d1f1f', '#051212'], container: ['#0d1f1f', '#051212'], canvas: ['#1a2e2e', '#0d1f1f', '#051212'] },
+            { body: ['#15102a', '#080518'], container: ['#15102a', '#080518'], canvas: ['#1e1a2e', '#15102a', '#080518'] },
+            { body: ['#0f1a14', '#051008'], container: ['#0f1a14', '#051008'], canvas: ['#1a2a20', '#0f1a14', '#051008'] },
+            { body: ['#1a1814', '#0c0a08'], container: ['#1a1814', '#0c0a08'], canvas: ['#252218', '#1a1814', '#0c0a08'] }
+        ];
+        function applyBackgroundTheme() {
+            const theme = BACKGROUND_THEMES[backgroundThemeIndex % BACKGROUND_THEMES.length];
+            document.body.style.background = `radial-gradient(ellipse 80% 80% at 50% 50%, ${theme.body[0]} 0%, ${theme.body[1]} 100%)`;
+            container.style.background = `linear-gradient(180deg, ${theme.container[0]} 0%, ${theme.container[1]} 100%)`;
+        }
+
+        // Power-up images
+        const powerupImages = {};
+        const powerupImageSources = {
+            freeze: 'powerup_freeze.png',
+            rewind: 'powerup_rewind.png',
+            bigBall: 'powerup_bigball.png',
+            penetration: 'powerup_penetration.png',
+            gem: 'powerup_gem.png',
+            oneWayWall: 'powerup_wall.png',
+            bomb: 'powerup_bomb.png',
+            splitBall: 'powerup_split.png'
+        };
+        let imagesLoaded = false;
+
+        function loadPowerupImages() {
+            let loadedCount = 0;
+            const totalImages = Object.keys(powerupImageSources).length;
+            for (const [key, src] of Object.entries(powerupImageSources)) {
+                const img = new Image();
+                img.onload = () => {
+                    loadedCount++;
+                    if (loadedCount === totalImages) imagesLoaded = true;
+                };
+                img.onerror = () => {
+                    console.warn(`Failed to load powerup image: ${src}`);
+                    loadedCount++;
+                    if (loadedCount === totalImages) imagesLoaded = true;
+                };
+                img.src = src;
+                powerupImages[key] = img;
+            }
+        }
+
+        // Debug/FPS tracking
+        let debugMode = false;
+        let frameCount = 0;
+        let lastFpsTime = 0;
+        let currentFps = 0;
+
+        // Delta time tracking
+        let lastFrameTime = 0;
+        let deltaTime = 0;
+        let frameScale = 1;
+
+        function initAudio() {
+            if (audioCtx) return;
+            audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            masterGain = audioCtx.createGain();
+            masterGain.gain.value = volumeLevel;
+            masterFilter = audioCtx.createBiquadFilter();
+            masterFilter.type = 'lowpass';
+            masterFilter.frequency.value = 3200;
+            masterFilter.Q.value = 0.7;
+            masterGain.connect(masterFilter);
+            masterFilter.connect(audioCtx.destination);
+        }
+
+        function setVolume(level) {
+            volumeLevel = Math.max(0, Math.min(1, level));
+            if (masterGain) masterGain.gain.value = volumeLevel;
+            try { localStorage.setItem('nb_volume', String(volumeLevel)); } catch (e) {}
+        }
+
+        function loadVolume() {
+            try {
+                const v = localStorage.getItem('nb_volume');
+                if (v !== null) volumeLevel = Math.max(0, Math.min(1, parseFloat(v)));
+            } catch (e) {}
+            if (masterGain) masterGain.gain.value = volumeLevel;
+        }
+
+        function playSound(type) {
+            if (!audioCtx || volumeLevel <= 0) return;
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+
+            const now = audioCtx.currentTime;
+            const ATTACK = 0.008;
+
+            const triggerOsc = (oscType, startFreq, endFreq, startGain, duration, offset = 0) => {
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = oscType;
+                osc.frequency.setValueAtTime(startFreq, now + offset);
+                if (endFreq !== startFreq) {
+                    osc.frequency.exponentialRampToValueAtTime(endFreq, now + offset + duration);
+                }
+                gain.gain.setValueAtTime(0, now + offset);
+                gain.gain.linearRampToValueAtTime(startGain, now + offset + ATTACK);
+                gain.gain.linearRampToValueAtTime(0, now + offset + duration);
+                osc.connect(gain);
+                gain.connect(masterGain);
+                osc.start(now + offset);
+                osc.stop(now + offset + duration);
+            };
+
+            switch(type) {
+                case 'bounce':
+                    if (activeEffects.penetration > 0) {
+                        triggerOsc('triangle', 180, 100, 0.028, 0.04, 0);
+                    } else if (activeEffects.bigBall > 0) {
+                        triggerOsc('sine', 120, 80, 0.022, 0.035, 0);
+                    } else {
+                        triggerOsc('sine', 200, 140, 0.02, 0.025, 0);
+                    }
+                    break;
+                case 'break':
+                    triggerOsc('triangle', 220, 90, 0.035, 0.12);
+                    break;
+                case 'shatter':
+                    triggerOsc('triangle', 400, 120, 0.08, 0.18);
+                    break;
+                case 'collect':
+                    triggerOsc('sine', 520, 900, 0.06, 0.18);
+                    break;
+                case 'powerup':
+                    triggerOsc('sine', 440, 880, 0.08, 0.35);
+                    triggerOsc('sine', 330, 660, 0.05, 0.28, 0.04);
+                    break;
+                case 'pad':
+                    triggerOsc('sine', 200, 500, 0.2, 0.4, 0);
+                    triggerOsc('triangle', 150, 350, 0.12, 0.35, 0.02);
+                    break;
+                case 'gameover':
+                    triggerOsc('triangle', 220, 80, 0.06, 0.45);
+                    break;
+                case 'ballDestroyed':
+                    triggerOsc('triangle', 180, 40, 0.07, 0.25);
+                    triggerOsc('sine', 100, 60, 0.04, 0.2, 0.03);
+                    break;
+                case 'launch':
+                    triggerOsc('sine', 280, 380, 0.03, 0.06);
+                    break;
+                case 'whoosh':
+                    triggerOsc('sine', 150, 700, 0.06, 0.6);
+                    break;
+            }
+        }
+
+        function syncPauseVolumeBar() {
+            const pct = Math.round(volumeLevel * 100);
+            pauseVolumeBar.value = pct;
+            pauseVolumePercent.textContent = pct + '%';
+        }
+
+        function getEffectiveQuality() {
+            if (qualitySetting === 'low') return 'low';
+            if (qualitySetting === 'high') return 'high';
+            // auto: high on high-DPI or large viewport, low otherwise
+            return (window.devicePixelRatio >= 2 || window.innerWidth >= 1024) ? 'high' : 'low';
+        }
+
+        function loadQuality() {
+            try {
+                const v = localStorage.getItem('nb_quality');
+                if (v === 'low' || v === 'high' || v === 'auto') qualitySetting = v;
+            } catch (e) {}
+        }
+        function saveQuality() {
+            try { localStorage.setItem('nb_quality', qualitySetting); } catch (e) {}
+        }
+        function syncPauseQuality() {
+            pauseQualitySelect.value = qualitySetting;
+        }
+
+        function loadWidescreen() {
+            try {
+                const v = localStorage.getItem('nb_widescreen');
+                widescreenMode = v === '1' || v === 'true';
+            } catch (e) {}
+        }
+        function saveWidescreen() {
+            try { localStorage.setItem('nb_widescreen', widescreenMode ? '1' : '0'); } catch (e) {}
+        }
+        function syncPauseWidescreen() {
+            pauseWidescreenCheckbox.checked = widescreenMode;
+        }
+        function loadPredictionLine() {
+            try {
+                const v = localStorage.getItem('nb_prediction_line');
+                showPredictionLine = v === '1' || v === 'true';
+            } catch (e) {}
+        }
+        function savePredictionLine() {
+            try { localStorage.setItem('nb_prediction_line', showPredictionLine ? '1' : '0'); } catch (e) {}
+        }
+        function syncPausePredictionLine() {
+            pausePredictionLineCheckbox.checked = showPredictionLine;
+        }
+
+        loadVolume();
+        loadQuality();
+        loadWidescreen();
+        loadPredictionLine();
+
+        pauseVolumeBar.addEventListener('input', () => {
+            initAudio();
+            const pct = parseInt(pauseVolumeBar.value, 10);
+            setVolume(pct / 100);
+            pauseVolumePercent.textContent = pct + '%';
+        });
+
+        pauseQualitySelect.addEventListener('change', () => {
+            qualitySetting = pauseQualitySelect.value;
+            saveQuality();
+        });
+
+        pauseWidescreenCheckbox.addEventListener('change', () => {
+            widescreenMode = pauseWidescreenCheckbox.checked;
+            saveWidescreen();
+            resize();
+        });
+        pausePredictionLineCheckbox.addEventListener('change', () => {
+            showPredictionLine = pausePredictionLineCheckbox.checked;
+            savePredictionLine();
+        });
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'f' || e.key === 'F') {
+                debugMode = !debugMode;
+            }
+            // Debug power-up activation (only when debug mode is on)
+            if (debugMode && !isTutorialActive && !paused && !gameOver) {
+                const centerX = V_WIDTH / 2;
+                const centerY = V_HEIGHT / 2;
+                const debugPowerUp = (type) => {
+                    const fakePu = { x: centerX, y: centerY, type };
+                    applyPowerUp(fakePu);
+                };
+                switch(e.key) {
+                    case '1': debugPowerUp('freeze'); break;
+                    case '2': debugPowerUp('rewind'); break;
+                    case '3': debugPowerUp('bigBall'); break;
+                    case '4': debugPowerUp('penetration'); break;
+                    case '5': debugPowerUp('gem'); break;
+                    case '6': debugPowerUp('oneWayWall'); break;
+                    case '7': debugPowerUp('bomb'); break;
+                    case '8': debugPowerUp('splitBall'); break;
+                    case '9': {
+                        const blockSize = V_WIDTH / COLS;
+                        const row = highestRowIndex;
+                        const col = Math.floor(COLS / 2);
+                        blocks.push({
+                            col, row, width: 1, height: 1, hp: 10, type: 'killer',
+                            color: 'hsl(0, 60%, 18%)', shake: 0
+                        });
+                        break;
+                    }
+                }
+            }
+            if (e.key === 'Escape' && !isTutorialActive) {
+                e.preventDefault();
+                if (helpPanel.classList.contains('visible')) {
+                    helpPanel.classList.remove('visible');
+                    pauseMenu.style.display = 'block';
+                } else {
+                    paused = !paused;
+                    if (paused) {
+                        pauseOverlay.classList.add('visible');
+                        pauseMenu.style.display = 'block';
+                        helpPanel.classList.remove('visible');
+                        syncPauseVolumeBar();
+                        syncPauseQuality();
+                        syncPauseWidescreen();
+                        syncPausePredictionLine();
+                    } else {
+                        pauseOverlay.classList.remove('visible');
+                    }
+                }
+            }
+        });
+
+        function openPauseMenu() {
+            if (isTutorialActive || gameOver) return;
+            if (helpPanel.classList.contains('visible')) {
+                helpPanel.classList.remove('visible');
+                pauseMenu.style.display = 'block';
+            } else {
+                paused = true;
+                pauseOverlay.classList.add('visible');
+                pauseMenu.style.display = 'block';
+                helpPanel.classList.remove('visible');
+                syncPauseVolumeBar();
+                syncPauseQuality();
+                syncPauseWidescreen();
+                syncPausePredictionLine();
+            }
+        }
+        document.getElementById('pause-btn').addEventListener('click', (e) => {
+            e.preventDefault();
+            openPauseMenu();
+        });
+
+        document.getElementById('pause-resume').addEventListener('click', () => {
+            paused = false;
+            pauseOverlay.classList.remove('visible');
+        });
+
+        document.getElementById('pause-new-game').addEventListener('click', () => {
+            paused = false;
+            pauseOverlay.classList.remove('visible');
+            setup();
+        });
+
+        document.getElementById('pause-help').addEventListener('click', () => {
+            pauseMenu.style.display = 'none';
+            helpPanel.classList.add('visible');
+        });
+
+        document.getElementById('help-back').addEventListener('click', () => {
+            helpPanel.classList.remove('visible');
+            pauseMenu.style.display = 'block';
+        });
+
+        window.nextTutorial = function() {
+            initAudio();
+            document.getElementById('step-1').classList.add('hidden');
+            document.getElementById('step-2').classList.remove('hidden');
+        };
+
+        window.closeTutorial = function() {
+            initAudio();
+            tutorialOverlay.classList.add('hidden');
+            isTutorialActive = false;
+        };
+
+        function resize() {
+            const winW = window.innerWidth;
+            const winH = window.innerHeight;
+            if (widescreenMode) {
+                COLS = Math.max(COLS_DEFAULT, Math.floor(winW / WIDESCREEN_BLOCK_SIZE));
+                V_WIDTH = COLS * WIDESCREEN_BLOCK_SIZE;
+            } else {
+                V_WIDTH = V_WIDTH_DEFAULT;
+                COLS = COLS_DEFAULT;
+            }
+            const winRatio = winW / winH;
+            const targetRatio = V_WIDTH / V_HEIGHT;
+            if (winRatio > targetRatio) {
+                canvas.height = winH; canvas.width = winH * targetRatio;
+            } else {
+                canvas.width = winW; canvas.height = winW / targetRatio;
+            }
+            scale = canvas.width / V_WIDTH;
+            container.style.width = canvas.width + 'px';
+            container.style.height = canvas.height + 'px';
+            debugOverlay.width = canvas.width;
+            debugOverlay.height = canvas.height;
+        }
+
+        function setup() {
+            gameOver = false;
+            rollingBack = false;
+            continuesUsed = 0;
+            backgroundThemeIndex = 0;
+            gameoverOverlay.classList.remove('visible');
+            blocks = []; score = 0; level = 1; inventory = 3; 
+            launchX = V_WIDTH / 2; balls = []; rechargingBalls = [];
+            powerups = []; floatingTexts = []; ballGhosts = []; oneWayWalls = []; blastWaves = []; finishLines = []; finishLineLevelsSpawned = {}; finishLineNextId = 1; killerSpawnedForLevel = {}; ballsKilledByKiller = 0;
+            levelAnnouncement = null;
+            ballsToSpawn = 0; nextLaunchX = null; nextLaunchIsBomb = false; highestRowIndex = 1;
+            isSearchingForLandingZone = false; globalCooldownCurrent = 0;
+            shieldTimer = 0;
+            hasStarted = false; maxHpSeen = 0; bombHasSpawnedThisGame = false; currentTopSpeed = INITIAL_TOP_SPEED;
+            Object.keys(activeEffects).forEach(k => activeEffects[k] = 0);
+            freezeEffectT = 0;
+            freezeVisualT = 0;
+            rewindRampRemaining = 0;
+            rewindRampDownToZeroRemaining = 0;
+            rewindRampUpRemaining = 0;
+            for(let i = 1; i >= -1; i--) { spawnRowAt(i); highestRowIndex = i; }
+            applyBackgroundTheme();
+            updateUI();
+            _applyFreezeVisuals(0);
+        }
+
+        gameoverContinueBtn.addEventListener('click', () => {
+            if (continuesUsed >= MAX_CONTINUES) return;
+            continuesUsed++;
+            balls = [];
+            rechargingBalls = [];
+            blastWaves = [];
+            ballsToSpawn = 0;
+            nextLaunchX = null;
+            nextLaunchIsBomb = false;
+            globalCooldownCurrent = 0;
+            gameoverOverlay.classList.remove('visible');
+            const blockSize = V_WIDTH / COLS;
+            const groundLimitY = (V_HEIGHT - BOTTOM_MARGIN - TOP_PADDING) / blockSize;
+            targetRollbackRow = groundLimitY * 0.5;
+            rollingBack = true;
+            gameOver = false;
+            hasStarted = false;  // pause blocks until player takes first shot
+            updateUI();
+        });
+
+        gameoverPlayAgainBtn.addEventListener('click', () => {
+            setup();
+        });
+
+        function _applyFreezeVisuals(t) {
+            const blurPx = Math.round(t * 8) / 10;
+            container.style.filter = blurPx > 0 ? `blur(${blurPx}px)` : 'none';
+            freezeOverlay.style.opacity = String(t * 0.45);
+        }
+
+        function getReadyBallsCount() {
+            const activeInAir = balls.filter(b => b.active && !b.temporary).length;
+            const currentlyRecharging = rechargingBalls.length;
+            return Math.max(0, inventory - (ballsToSpawn + activeInAir + currentlyRecharging));
+        }
+
+        function updateUI() {
+            scoreEl.innerText = score;
+            const ready = getReadyBallsCount();
+            const total = inventory;
+            const ballsPct = total > 0 ? (ready / total) * 100 : 0;
+            ballsBarFillInner.style.width = ballsPct + "%";
+            ballsBarLabel.textContent = ready + "/" + total;
+            const progress = globalCooldownCurrent > 0 
+                ? ((GLOBAL_COOLDOWN_MAX - globalCooldownCurrent) / GLOBAL_COOLDOWN_MAX) * 100 : 100;
+            rechargeBarEl.style.width = progress + "%";
+            rechargeBarEl.classList.toggle('recharging', progress < 100);
+            rechargeBarEl.classList.toggle('ready', progress >= 100);
+            rechargeBarLabel.textContent = progress >= 100 ? 'Ready' : 'Reloading';
+        }
+
+        function spawnPowerUp(x, y) {
+            const blockSize = V_WIDTH / COLS;
+            const groundLimitY = (V_HEIGHT - BOTTOM_MARGIN - TOP_PADDING) / blockSize;
+            const maxBlockRow = blocks.length > 0 ? Math.max(...blocks.map(b => b.row)) : 0;
+            const topRow = 0;  // row at top of visible play area
+            const bottomAtLeast4RowsFromTop = maxBlockRow >= topRow + 4;
+
+            // Don't spawn freeze or rewind if bottom of bottom-most block is < 4 rows from top of screen
+            const pool = [
+                'gem', 'gem', 'gem', 'gem', 'gem', // ~28%
+                'bigBall', 'bigBall', 'bigBall', 'bigBall', // ~22%
+                'penetration', 'penetration', // ~11%
+                'oneWayWall', 'bomb', // ~5% each
+            ];
+            if (activeEffects.splitBall <= 0 && !balls.some(b => b.temporary)) {
+                pool.push('splitBall');
+            }
+            if (bottomAtLeast4RowsFromTop) {
+                pool.push('freeze', 'freeze', 'freeze'); // ~17% when eligible
+                if (maxBlockRow >= groundLimitY * 0.5) {
+                    pool.push('rewind', 'rewind', 'rewind'); // ~17% when eligible
+                }
+            }
+
+            // Until the first bomb spawns, make bomb much more likely so the user sees one early
+            if (!bombHasSpawnedThisGame) {
+                for (let i = 0; i < 12; i++) pool.push('bomb');
+            }
+
+            const type = pool[Math.floor(Math.random() * pool.length)];
+            if (type === 'bomb') bombHasSpawnedThisGame = true;
+            powerups.push({
+                x, y, type,
+                spawnTime: Date.now(),
+                collectibleDelay: 500,
+                life: 600,
+                pulse: 0,
+                vy: 0.48  // slow downward float speed
+            });
+        }
+
+        function addFloatingText(x, y, text, color) {
+            const margin = 80;
+            const clampedX = Math.max(margin, Math.min(V_WIDTH - margin, x));
+            const clampedY = Math.max(TOP_PADDING + 60, Math.min(V_HEIGHT - BOTTOM_MARGIN - 60, y));
+            floatingTexts.push({
+                x: clampedX, y: clampedY, text, color,
+                life: 1.0,
+                vy: -2
+            });
+        }
+
+        function spawnRowAt(rowY) {
+            const blockSize = V_WIDTH / COLS;
+            const baseHp = Math.max(1, Math.floor(level));
+            const milestone = Math.floor(level);
+            // Every 10 levels spawn a finish line row (thin strip + two end blocks)
+            if (milestone >= 10 && milestone % 10 === 0 && !finishLineLevelsSpawned[milestone]) {
+                finishLineLevelsSpawned[milestone] = true;
+                const fid = finishLineNextId++;
+                const endHp = Math.round(Math.max(1, baseHp * 2.5));
+                blocks.push({ col: 0, row: rowY, width: 1, height: 1, type: 'finishLineEnd', hp: endHp, shake: 0, finishLineId: fid, color: '#94a3b8' });
+                blocks.push({ col: COLS - 1, row: rowY, width: 1, height: 1, type: 'finishLineEnd', hp: endHp, shake: 0, finishLineId: fid, color: '#94a3b8' });
+                finishLines.push({ id: fid, row: rowY, leftGone: false, rightGone: false, breakProgress: 0, gemsSpawned: false, milestone });
+                level += 0.4;
+                return;
+            }
+
+            let currentShieldedCount = blocks.filter(b => b.type === 'shielded').length;
+
+            // Columns already occupied in this row by blocks extending into this row (tolerance for moved blocks)
+            const occupiedCols = new Set();
+            const rowTolerance = 0.55;
+            blocks.forEach(bl => {
+                const h = bl.height || 1;
+                const top = bl.row - h + 1, bottom = bl.row;
+                if (top <= rowY + rowTolerance && bottom >= rowY - rowTolerance) {
+                    for (let c = bl.col; c < bl.col + (bl.width || 1); c++) occupiedCols.add(c);
+                }
+            });
+
+            let i = 0;
+            while (i < COLS) {
+                if (occupiedCols.has(i)) { i++; continue; }
+                const r = Math.random();
+                const plusChance = Math.max(0.018, 0.2 / (1 + inventory * 0.06));
+                const bonusPlusChance = ballsKilledByKiller > 0 ? 0.18 : 0;
+
+                if (ballsKilledByKiller > 0 && r < bonusPlusChance) {
+                    blocks.push({ col: i, row: rowY, width: 1, height: 1, type: 'plusBonus', shake: 0 });
+                    i++;
+                } else if (r > (1 - plusChance)) {
+                    blocks.push({ col: i, row: rowY, width: 1, height: 1, type: 'plus', shake: 0 });
+                    i++;
+                } else {
+                    let blockChance = 0.55;
+                    if (baseHp === 1) blockChance = 0.35;
+                    else if (baseHp === 2) blockChance = 0.45;
+
+                    if (r < blockChance) {
+                        // Max height = half current level (e.g. 7-tall only at level 14+)
+                        const maxHeightForLevel = Math.min(7, Math.max(1, Math.floor(level / 2)));
+
+                        // Roll height first so we can cap width when height >= 3
+                        let height = 1;
+                        const hRoll = Math.random();
+                        if (hRoll > 0.998) height = 7;
+                        else if (hRoll > 0.995) height = 6;
+                        else if (hRoll > 0.99) height = 5;
+                        else if (hRoll > 0.98) height = 4;
+                        else if (hRoll > 0.94) height = 3;
+                        else if (hRoll > 0.86) height = 2;
+                        height = Math.min(height, maxHeightForLevel);
+
+                        // Rotating block(s): 2x2 area each; do not spawn in cols 0–1 or COLS-2–COLS-1 when a finish line is on this row (avoid overlap with end blocks)
+                        while (i < COLS - 1 && !occupiedCols.has(i) && !occupiedCols.has(i + 1) && Math.random() < 0.045) {
+                            const overlapsFinishLineRow = finishLines.some(fl => fl.row >= rowY - 1 && fl.row <= rowY);
+                            const clearOfFinishEnds = !overlapsFinishLineRow || (i >= 2 && i + 2 <= COLS - 1);
+                            if (clearOfFinishEnds) {
+                                const rotHp = Math.max(1, baseHp);
+                                blocks.push({
+                                    col: i, row: rowY, width: 2, height: 2,
+                                    hp: rotHp,
+                                    type: 'rotating',
+                                    rotation: 0,
+                                    rotationDir: Math.random() < 0.5 ? 1 : -1,
+                                    color: `hsl(${(level * 25) % 360}, 70%, 55%)`,
+                                    shake: 0
+                                });
+                                for (let c = i; c < i + 2; c++) occupiedCols.add(c);
+                                i += 2;
+                            } else {
+                                break;
+                            }
+                        }
+                        if (i >= COLS) continue;
+
+                        // Max consecutive free columns from current i (after any rotating blocks)
+                        let maxFreeWidth = 0;
+                        for (let c = i; c < COLS && !occupiedCols.has(c); c++) {
+                            maxFreeWidth++;
+                        }
+                        if (maxFreeWidth < 1) { i++; continue; }
+                        // Width never exceeds base HP (e.g. level 1 = 1 col max); if 3+ rows tall, max width is 6 (no 7x7)
+                        const maxWidthForSlot = Math.min(maxFreeWidth, baseHp, height >= 3 ? 6 : 7);
+                        if (maxWidthForSlot < 1) { i++; continue; }
+                        let width = 1;
+                        const wRoll = Math.random();
+                        if (wRoll > 0.96) width = 7;
+                        else if (wRoll > 0.92) width = 3;
+                        else if (wRoll > 0.85) width = 2;
+                        width = Math.min(width, maxWidthForSlot);
+
+                        if (width === 1 && baseHp >= 5 && baseHp % 5 === 0 && baseHp > maxHpSeen) {
+                            maxHpSeen = baseHp;
+                            currentTopSpeed += 0.004;
+                            if (hasStarted) playSound('whoosh');
+                        }
+
+                        let type = 'block';
+                        let shieldHp = 0;
+                        if (baseHp >= 10 && width === 1 && height === 1 && currentShieldedCount < 3 && Math.random() < 0.15) {
+                            type = 'shielded';
+                            shieldHp = baseHp * 10;
+                            currentShieldedCount++;
+                        } else if (milestone >= 2 && inventory >= 20 && width === 1 && height === 1 && !killerSpawnedForLevel[milestone] && Math.random() < 0.03) {
+                            type = 'killer';
+                            killerSpawnedForLevel[milestone] = true;
+                        }
+
+                        // Don't place blocks that would overlap the finish line or its end blocks (cols 0 and COLS-1)
+                        const blockTopRow = rowY - height + 1;
+                        const overlapsFinishLineRow = finishLines.some(fl => fl.row >= blockTopRow && fl.row <= rowY);
+                        if (overlapsFinishLineRow && (i === 0 || i + width - 1 === COLS - 1)) {
+                            i++;
+                            continue;
+                        }
+
+                        const cellCount = width * height;
+                        blocks.push({
+                            col: i, row: rowY, width: width, height: height,
+                            hp: type === 'killer' ? 10 : Math.max(1, baseHp * cellCount),
+                            type: type,
+                            shieldHp: shieldHp,
+                            maxShieldHp: shieldHp,
+                            color: type === 'shielded' ? `hsl(${(level * 25) % 360}, 40%, 40%)` : type === 'killer' ? 'hsl(0, 60%, 18%)' : `hsl(${(level * 25) % 360}, 75%, 60%)`,
+                            shake: 0
+                        });
+                        for (let c = i; c < i + width; c++) occupiedCols.add(c);
+                        i += width;
+                    } else {
+                        i++; 
+                    }
+                }
+            }
+            level += 0.4;
+        }
+
+        function _parseHsl(str) {
+            const m = str.match(/hsl\((\d+),\s*(\d+)%,\s*(\d+)%\)/);
+            return m ? { h: parseInt(m[1], 10), s: parseInt(m[2], 10), l: parseInt(m[3], 10) } : null;
+        }
+        function _lightenHsl(str, amount) {
+            const hsl = _parseHsl(str);
+            if (!hsl) return str;
+            return `hsl(${hsl.h}, ${hsl.s}%, ${Math.min(100, hsl.l + amount)}%)`;
+        }
+        function _darkenHsl(str, amount) {
+            const hsl = _parseHsl(str);
+            if (!hsl) return str;
+            return `hsl(${hsl.h}, ${hsl.s}%, ${Math.max(0, hsl.l - amount)}%)`;
+        }
+        function _blockBounds(bl, blockSize) {
+            const w = bl.width || 1, h = bl.height || 1;
+            const bx = bl.col * blockSize;
+            const by = (bl.row - h + 1) * blockSize + TOP_PADDING;
+            const bw = w * blockSize, bh = h * blockSize;
+            return { bx, by, bw, bh, centerX: bx + bw / 2, centerY: by + bh / 2 };
+        }
+
+        function _rotatingBlockCollision(bl, blockSize, ballX, ballY, ballRadius) {
+            const { centerX: cx, centerY: cy } = _blockBounds(bl, blockSize);
+            const h = (blockSize - 16) / 2;
+            const a = bl.rotation || 0;
+            const cos = Math.cos(-a), sin = Math.sin(-a);
+            const lx = (ballX - cx) * cos - (ballY - cy) * sin;
+            const ly = (ballX - cx) * sin + (ballY - cy) * cos;
+            const clampX = Math.max(-h, Math.min(h, lx));
+            const clampY = Math.max(-h, Math.min(h, ly));
+            const cosA = Math.cos(a), sinA = Math.sin(a);
+            const px = cx + clampX * cosA - clampY * sinA;
+            const py = cy + clampX * sinA + clampY * cosA;
+            const dx = ballX - px, dy = ballY - py;
+            const dist = Math.hypot(dx, dy);
+            if (dist >= ballRadius || dist < 1e-6) return null;
+            return { nx: dx / dist, ny: dy / dist, px, py };
+        }
+
+        function onFinishLineEndDestroyed(bl, blockSize) {
+            if (bl.type !== 'finishLineEnd' || bl.finishLineId == null) return;
+            const fl = finishLines.find(f => f.id === bl.finishLineId);
+            if (!fl) return;
+            if (bl.col === 0) fl.leftGone = true; else fl.rightGone = true;
+            if (fl.leftGone && fl.rightGone) {
+                const by = (bl.row - 1 + 1) * blockSize + TOP_PADDING;
+                fl.breakY = by + (blockSize * 0.5);
+                fl.breakRow = bl.row;
+            }
+        }
+
+        function triggerShatter(bl) {
+            const blockSize = V_WIDTH / COLS;
+            const { centerX, centerY } = _blockBounds(bl, blockSize);
+            for(let k=0; k<15; k++) {
+                particles.push({
+                    x: centerX, y: centerY,
+                    vx: (Math.random() - 0.5) * 20, vy: (Math.random() - 0.5) * 20,
+                    life: 1, color: '#22d3ee', size: 10
+                });
+            }
+            playSound('shatter');
+            const damage = Math.max(1, Math.floor(bl.hp * 0.5));
+            const range = 1.2;
+            for(let i = blocks.length - 1; i >= 0; i--) {
+                const target = blocks[i];
+                if (target.type === 'plus' || target.type === 'plusBonus') continue;
+                const tc = _blockBounds(target, blockSize);
+                const dx = (tc.centerX - centerX) / blockSize, dy = (tc.centerY - centerY) / blockSize;
+                const dist = Math.hypot(dx, dy);
+                if (dist <= range) {
+                    target.hp -= damage;
+                    target.shake = 15; 
+                    explode(tc.centerX, tc.centerY, target.color);
+                    if (target.hp <= 0) {
+                        score += 1;
+                        playSound('break');
+                        onFinishLineEndDestroyed(target, blockSize);
+                        blocks.splice(i, 1);
+                    }
+                }
+            }
+        }
+
+        function spawnBombParticles(centerX, centerY, countMultiplier) {
+            const m = countMultiplier || 1;
+            const colors = ['#f97316', '#fb923c', '#fbbf24', '#fef3c7', '#dc2626', '#b91c1c', '#7f1d1d', '#fef9c3'];
+            // Inner burst: fast, hot core — radiating outward
+            const n1 = Math.floor(45 * m);
+            for (let k = 0; k < n1; k++) {
+                const angle = (Math.random() * Math.PI * 2);
+                const speed = 14 + Math.random() * 26;
+                const size = 6 + Math.random() * 12;
+                particles.push({
+                    x: centerX - size / 2, y: centerY - size / 2,
+                    vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
+                    life: 1, color: colors[k % colors.length], size: size
+                });
+            }
+            // Outer shockwave: slower, larger chunks
+            const n2 = Math.floor(38 * m);
+            for (let k = 0; k < n2; k++) {
+                const angle = (Math.random() * Math.PI * 2);
+                const speed = 8 + Math.random() * 18;
+                const size = 10 + Math.random() * 12;
+                particles.push({
+                    x: centerX - size / 2, y: centerY - size / 2,
+                    vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
+                    life: 1, color: colors[(k + 3) % colors.length], size: size
+                });
+            }
+            // Bright sparks
+            const n3 = Math.floor(32 * m);
+            for (let k = 0; k < n3; k++) {
+                const angle = (Math.random() * Math.PI * 2);
+                const speed = 10 + Math.random() * 22;
+                particles.push({
+                    x: centerX - 4, y: centerY - 4,
+                    vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
+                    life: 1, color: '#fef9c3', size: 4 + Math.random() * 8
+                });
+            }
+            // Dense inner fire
+            const n4 = Math.floor(28 * m);
+            for (let k = 0; k < n4; k++) {
+                const angle = (Math.random() * Math.PI * 2);
+                const speed = 6 + Math.random() * 16;
+                const size = 8 + Math.random() * 10;
+                particles.push({
+                    x: centerX - size / 2, y: centerY - size / 2,
+                    vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
+                    life: 1, color: colors[(k + 5) % colors.length], size: size
+                });
+            }
+        }
+
+        function triggerBombExplosion(centerX, centerY) {
+            const blockSize = V_WIDTH / COLS;
+            const maxRadius = blockSize * 2.8;
+            spawnBombParticles(centerX, centerY, 1.2);
+            blastWaves.push({ centerX, centerY, radius: 0, maxRadius, blockSize });
+        }
+
+        function destroyBlockInBlast(bl, blockSize) {
+            const { centerX: cx, centerY: cy } = _blockBounds(bl, blockSize);
+            const debrisColor = bl.color || (bl.type === 'plus' || bl.type === 'plusBonus' ? (bl.type === 'plusBonus' ? '#0d9488' : '#10b981') : bl.type === 'killer' ? '#7f1d1d' : '#94a3b8');
+            for (let q = 0; q < 12; q++) {
+                const angle = (Math.random() * Math.PI * 2);
+                const speed = 4 + Math.random() * 14;
+                const size = 4 + Math.random() * 8;
+                particles.push({
+                    x: cx - size / 2, y: cy - size / 2,
+                    vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
+                    life: 1, color: debrisColor, size: size
+                });
+            }
+            explode(cx, cy, debrisColor);
+            score += (bl.hp != null ? Math.max(1, Math.floor(bl.hp)) : 1);
+            playSound('break');
+            if (Math.random() < 0.12) spawnPowerUp(cx, cy);
+        }
+
+        function update() {
+            if (isTutorialActive || paused) return;
+            if (gameOver) return;
+
+            const blockSize = V_WIDTH / COLS;
+            const groundLimitY = (V_HEIGHT - BOTTOM_MARGIN - TOP_PADDING) / blockSize;
+
+            if (rollingBack) {
+                blocks.forEach(b => { b.row -= ROLLBACK_SPEED * frameScale; });
+                const maxRow = blocks.length ? Math.max(...blocks.map(b => b.row)) : 0;
+                if (blocks.length === 0 || maxRow <= targetRollbackRow) {
+                    rollingBack = false;
+                    if (blocks.length) {
+                        const topRow = Math.min(...blocks.map(b => b.row - (b.height || 1) + 1));
+                        highestRowIndex = topRow;
+                    }
+                    updateUI();
+                }
+                return;
+            }
+
+            // Update effect timers
+            const rewindWasActive = activeEffects.rewind > 0;
+            Object.keys(activeEffects).forEach(k => {
+                if (activeEffects[k] > 0) activeEffects[k] -= frameScale;
+            });
+            if (rewindWasActive && activeEffects.rewind <= 0) {
+                rewindRampRemaining = REWIND_RAMP_FRAMES;
+            }
+
+            // End Time Freeze early if no blocks on screen
+            if (activeEffects.freeze > 0 && blocks.length === 0) {
+                activeEffects.freeze = 0;
+            }
+
+            // Update ball ghosts (killed by killer block)
+            for (let i = ballGhosts.length - 1; i >= 0; i--) {
+                ballGhosts[i].life -= (1 / 120) * frameScale;
+                if (ballGhosts[i].life <= 0) ballGhosts.splice(i, 1);
+            }
+
+            // Update Floating Text
+            for(let i = floatingTexts.length - 1; i >= 0; i--) {
+                const ft = floatingTexts[i];
+                ft.y += ft.vy * frameScale;
+                ft.life -= 0.02 * frameScale;
+                if (ft.life <= 0) floatingTexts.splice(i, 1);
+            }
+
+            // Update Power-ups
+            for(let i = powerups.length - 1; i >= 0; i--) {
+                const pu = powerups[i];
+                pu.life -= frameScale;
+                pu.y += pu.vy * frameScale;  // float downward
+                // Remove if expired or fell off screen
+                if (pu.life <= 0 || pu.y > V_HEIGHT - BOTTOM_MARGIN) {
+                    powerups.splice(i, 1);
+                }
+            }
+
+            // Ramp freeze visual (hazy blue + blur) whenever freeze power-up is active
+            const rampStep = (1 / FREEZE_RAMP_FRAMES) * frameScale;
+            if (activeEffects.freeze > 0) {
+                freezeVisualT = Math.min(1, freezeVisualT + rampStep);
+            } else if (freezeVisualT > 0) {
+                freezeVisualT = Math.max(0, freezeVisualT - rampStep);
+            }
+
+            if (hasStarted) {
+                const isFreezeActive = activeEffects.freeze > 0 && blocks.some(b => b.row >= 3.0);
+                if (activeEffects.freeze > 0) {
+                    if (isFreezeActive) {
+                        freezeEffectT = Math.min(1, freezeEffectT + rampStep);
+                    } else {
+                        freezeEffectT = Math.min(FREEZE_PARTIAL_T, freezeEffectT + rampStep);
+                    }
+                } else if (freezeEffectT > 0) {
+                    freezeEffectT = Math.max(0, freezeEffectT - rampStep);
+                }
+
+                let currentSpeed = 0;
+                if (blocks.length > 0 && !isFreezeActive) {
+                    const maxRow = Math.max(...blocks.map(b => b.row));
+                    const posRatio = Math.max(0, Math.min(1, maxRow / groundLimitY));
+                    currentSpeed = (currentTopSpeed * (1 - posRatio)) + (DANGER_ZONE_SPEED * posRatio);
+                } else if (blocks.length === 0) {
+                    currentSpeed = CATCH_UP_SPEED_EMPTY;
+                }
+
+                if (activeEffects.rewind > 0) {
+                    // Phase 1: Ramp downward speed to 0
+                    if (rewindRampDownToZeroRemaining > 0) {
+                        const downScale = rewindRampDownToZeroRemaining / REWIND_RAMP_DOWN_TO_ZERO_FRAMES;
+                        const speedScale = (1 - freezeEffectT) * downScale;
+                        const speed = currentSpeed * speedScale * frameScale;
+                        if (speed > 0) {
+                            blocks.forEach(b => {
+                                b.row += speed;
+                                if (b.shake > 0) b.shake *= Math.pow(0.8, frameScale);
+                                if (b.shake < 0.1) b.shake = 0;
+                                if (b.type === 'rotating') b.rotation += (b.rotationDir || 1) * (Math.PI / 2) / 60 * frameScale;
+                            });
+                            highestRowIndex += speed;
+                            finishLines.forEach(fl => { if (fl.breakRow != null) fl.breakRow += speed; });
+                            const spawnThreshold = -TOP_PADDING / blockSize - 2;
+                            if (highestRowIndex > spawnThreshold) { highestRowIndex -= 1; spawnRowAt(highestRowIndex); }
+                        }
+                        rewindRampDownToZeroRemaining = Math.max(0, rewindRampDownToZeroRemaining - frameScale);
+                        if (rewindRampDownToZeroRemaining <= 0) rewindRampUpRemaining = REWIND_RAMP_UP_FRAMES;
+                    } else {
+                        // Phase 2 & 3: Ramp up to full rewind (upward), then ramp down to 0 at end
+                        const minTopRow = blocks.length > 0 ? Math.min(...blocks.map(b => b.row - (b.height || 1) + 1)) : 0;
+                        const maxRewindThisFrame = minTopRow > MIN_ROW_VISIBLE_AFTER_REWIND
+                            ? (minTopRow - MIN_ROW_VISIBLE_AFTER_REWIND)
+                            : (minTopRow < MIN_ROW_VISIBLE_AFTER_REWIND ? 9999 : 0);
+                        let rewindSpeed = Math.min(REWIND_SPEED * frameScale, maxRewindThisFrame);
+                        if (rewindRampUpRemaining > 0) {
+                            const upT = 1 - (rewindRampUpRemaining / REWIND_RAMP_UP_FRAMES);
+                            rewindSpeed *= upT;
+                            rewindRampUpRemaining = Math.max(0, rewindRampUpRemaining - frameScale);
+                        }
+                        if (activeEffects.rewind < REWIND_RAMP_OUT_FRAMES) {
+                            rewindSpeed *= activeEffects.rewind / REWIND_RAMP_OUT_FRAMES;
+                        }
+                        if (rewindSpeed > 0) {
+                            blocks.forEach(b => {
+                                b.row -= rewindSpeed;
+                                if (b.shake > 0) b.shake *= Math.pow(0.8, frameScale);
+                                if (b.shake < 0.1) b.shake = 0;
+                                if (b.type === 'rotating') b.rotation += (b.rotationDir || 1) * (Math.PI / 2) / 60 * frameScale;
+                            });
+                            highestRowIndex -= rewindSpeed;
+                            finishLines.forEach(fl => { if (fl.breakRow != null) fl.breakRow -= rewindSpeed; });
+                        }
+                    }
+                } else {
+                    // Normal downward movement; ramp back up after rewind ends
+                    if (rewindRampRemaining > 0) {
+                        rewindRampRemaining = Math.max(0, rewindRampRemaining - frameScale);
+                    }
+                    const rewindRampScale = rewindRampRemaining > 0 ? (1 - rewindRampRemaining / REWIND_RAMP_FRAMES) : 1;
+                    const speedScale = (1 - freezeEffectT) * rewindRampScale;
+                    const speed = currentSpeed * speedScale * frameScale;
+
+                    if (speed > 0) {
+                        blocks.forEach(b => {
+                            b.row += speed;
+                            if (b.shake > 0) b.shake *= Math.pow(0.8, frameScale);
+                            if (b.shake < 0.1) b.shake = 0;
+                            if (b.type === 'rotating') b.rotation += (b.rotationDir || 1) * (Math.PI / 2) / 60 * frameScale;
+                        });
+                        highestRowIndex += speed;
+                        finishLines.forEach(fl => { if (fl.breakRow != null) fl.breakRow += speed; });
+                        const spawnThreshold = -TOP_PADDING / blockSize - 2;
+                        if (highestRowIndex > spawnThreshold) { highestRowIndex -= 1; spawnRowAt(highestRowIndex); }
+                    }
+                }
+            }
+
+            if (globalCooldownCurrent > 0) {
+                globalCooldownCurrent -= frameScale;
+                if (globalCooldownCurrent <= 0) {
+                    globalCooldownCurrent = 0;
+                    playSound('pad'); 
+                    shieldTimer = SHIELD_DURATION_MAX;
+                    updateUI();
+                }
+            }
+            if (shieldTimer > 0) shieldTimer -= frameScale;
+
+            for (let i = rechargingBalls.length - 1; i >= 0; i--) {
+                rechargingBalls[i].timer -= frameScale;
+                if (rechargingBalls[i].timer <= 0) { rechargingBalls.splice(i, 1); updateUI(); }
+            }
+
+            for (let i = oneWayWalls.length - 1; i >= 0; i--) {
+                oneWayWalls[i].timer -= frameScale;
+                if (oneWayWalls[i].timer <= 0) oneWayWalls.splice(i, 1);
+            }
+
+            // Blocks intersecting one-way walls take damage (20 HP per second)
+            const wallDamagePerFrame = (20 / 60) * frameScale;
+            for (const wall of oneWayWalls) {
+                for (let i = blocks.length - 1; i >= 0; i--) {
+                    const bl = blocks[i];
+                    if (bl.type === 'plus' || bl.type === 'plusBonus') continue;
+                    const { bx, bw, by, bh } = _blockBounds(bl, blockSize);
+                    const blockTop = by;
+                    const blockBottom = by + bh;
+                    // Check if block intersects the wall's y position
+                    if (blockTop < wall.y && blockBottom > wall.y) {
+                        bl.hp -= wallDamagePerFrame;
+                        bl.shake = Math.max(bl.shake, 3);
+                        // Spawn particles at collision point (randomly along the intersection)
+                        if (Math.random() < 0.3 * frameScale) {
+                            const particleX = bx + Math.random() * bw;
+                            explode(particleX, wall.y, bl.color);
+                        }
+                        if (bl.hp <= 0) {
+                            score += 1;
+                            playSound('break');
+                            const { centerX, centerY } = _blockBounds(bl, blockSize);
+                            explode(centerX, centerY, bl.color);
+                            onFinishLineEndDestroyed(bl, blockSize);
+                            blocks.splice(i, 1);
+                        }
+                    }
+                }
+            }
+
+            for(let i = blocks.length - 1; i >= 0; i--) {
+                if (blocks[i].row > groundLimitY + 2) {
+                    onFinishLineEndDestroyed(blocks[i], blockSize);
+                    blocks.splice(i, 1);
+                }
+            }
+
+            for (let f = finishLines.length - 1; f >= 0; f--) {
+                const fl = finishLines[f];
+                if (fl.leftGone && fl.rightGone && fl.breakY != null) {
+                    if (!fl.gemsSpawned) {
+                        fl.gemsSpawned = true;
+                        levelAnnouncement = { level: Math.floor(fl.milestone / 10) + 1, until: Date.now() + 1800 };
+                        backgroundThemeIndex++;
+                        applyBackgroundTheme();
+                        activeEffects.rewind = REWIND_DURATION_MAX;
+                        rewindRampDownToZeroRemaining = REWIND_RAMP_DOWN_TO_ZERO_FRAMES;
+                        rewindRampUpRemaining = 0;
+                        const centerY = fl.breakY;
+                        triggerBombExplosion(V_WIDTH / 2, centerY);
+                        triggerBombExplosion(blockSize / 2, centerY);
+                        triggerBombExplosion(V_WIDTH - blockSize / 2, centerY);
+                        const gemCount = 9;
+                        for (let g = 0; g < gemCount; g++) {
+                            const t = (g + 1) / (gemCount + 1);
+                            const gx = t * V_WIDTH ;
+                            powerups.push({
+                                x: gx, y: fl.breakY, type: 'gem',
+                                spawnTime: Date.now(),
+                                collectibleDelay: 500,
+                                life: 600,
+                                pulse: 0,
+                                vy: 0.48
+                            });
+                        }
+                    }
+                    fl.breakProgress += 0.025 * frameScale;
+                    if (fl.breakProgress >= 1) finishLines.splice(f, 1);
+                }
+            }
+
+            const groundPixelY = V_HEIGHT - BOTTOM_MARGIN;
+            const blockTouchesGround = (b) => {
+                if (b.type !== 'block' && b.type !== 'shielded' && b.type !== 'finishLineEnd' && b.type !== 'rotating' && b.type !== 'killer') return false;
+                if (b.col < 0 || b.col >= COLS) return false;
+                const w = b.width || 1;
+                if (b.col + w > COLS) return false;
+                const blockBottomY = (b.row + 1) * blockSize + TOP_PADDING;
+                return blockBottomY >= groundPixelY;
+            };
+            const offendingBlocks = blocks.filter(blockTouchesGround);
+            if (offendingBlocks.length > 0) {
+                console.warn('[Game Over Debug] Triggered by block(s) that reported touching ground:', {
+                    groundPixelY,
+                    blockSize,
+                    TOP_PADDING,
+                    BOTTOM_MARGIN,
+                    V_HEIGHT,
+                    blocks: offendingBlocks.map(b => {
+                        const h = b.height || 1;
+                        const blockBottomY = (b.row + 1) * blockSize + TOP_PADDING;
+                        return {
+                            type: b.type,
+                            row: b.row,
+                            height: h,
+                            col: b.col,
+                            width: b.width,
+                            blockBottomY,
+                            groundPixelY,
+                            pastBy: blockBottomY - groundPixelY,
+                            rawBlock: { ...b }
+                        };
+                    })
+                });
+                playSound('gameover');
+                gameOver = true;
+                gameoverScoreEl.textContent = score;
+                const continuesLeft = MAX_CONTINUES - continuesUsed;
+                if (continuesLeft > 0) {
+                    gameoverContinueRow.classList.add('visible');
+                    gameoverContinuesLeftEl.textContent = continuesLeft + ' continue' + (continuesLeft === 1 ? '' : 's') + ' left';
+                } else {
+                    gameoverContinueRow.classList.remove('visible');
+                }
+                gameoverOverlay.classList.add('visible');
+                return;
+            }
+
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const p = particles[i]; 
+                p.x += p.vx * frameScale; 
+                p.y += p.vy * frameScale; 
+                p.life -= 0.03 * frameScale;
+                if (p.life <= 0) particles.splice(i, 1);
+            }
+
+            // Expanding bomb blast: radiate outward and destroy blocks as the wave reaches them
+            const blastGrowthPerFrame = (V_WIDTH / COLS) * 0.28 * frameScale;
+            for (let w = blastWaves.length - 1; w >= 0; w--) {
+                const wave = blastWaves[w];
+                wave.radius += blastGrowthPerFrame;
+                for (let i = blocks.length - 1; i >= 0; i--) {
+                    const bl = blocks[i];
+                    const { centerX: cx, centerY: cy } = _blockBounds(bl, wave.blockSize);
+                    const dist = Math.hypot(cx - wave.centerX, cy - wave.centerY);
+                    if (dist <= wave.radius) {
+                        destroyBlockInBlast(bl, wave.blockSize);
+                        onFinishLineEndDestroyed(bl, wave.blockSize);
+                        blocks.splice(i, 1);
+                    }
+                }
+                if (wave.radius >= wave.maxRadius) blastWaves.splice(w, 1);
+            }
+
+            if (ballsToSpawn > 0) {
+                spawnCooldown -= frameScale;
+                if (spawnCooldown <= 0) {
+                    const isBomb = nextLaunchIsBomb;
+                    if (nextLaunchIsBomb) nextLaunchIsBomb = false;
+                    balls.push({
+                        x: launchX, y: launchY,
+                        vx: activeFiringAim.x * BALL_SPEED, vy: activeFiringAim.y * BALL_SPEED,
+                        active: true,
+                        lastBlockHit: null,
+                        isBomb: isBomb
+                    });
+                    ballsToSpawn--; spawnCooldown = 4; playSound('launch'); updateUI();
+                }
+            } else {
+                if (nextLaunchX !== null && !isDragging) { launchX = nextLaunchX; nextLaunchX = null; updateUI(); }
+            }
+
+            const currentBallRadius = activeEffects.bigBall > 0 ? BALL_RADIUS * 2 : BALL_RADIUS;
+            const currentDamage = activeEffects.bigBall > 0 ? 3 : 1;
+
+            for (let j = 0; j < balls.length; j++) {
+                const b = balls[j];
+                if (!b.active) continue;
+                b.x += b.vx * frameScale; b.y += b.vy * frameScale;
+
+                if (b.x < currentBallRadius) { b.vx = Math.abs(b.vx); b.x = currentBallRadius; playSound('bounce'); }
+                if (b.x > V_WIDTH - currentBallRadius) { b.vx = -Math.abs(b.vx); b.x = V_WIDTH - currentBallRadius; playSound('bounce'); }
+                if (b.y < currentBallRadius) { b.vy = Math.abs(b.vy); b.y = currentBallRadius; playSound('bounce'); }
+
+                // One-way walls: bounce when moving down, pass through when moving up
+                if (b.vy > 0) {
+                    for (const wall of oneWayWalls) {
+                        if (b.y - currentBallRadius <= wall.y && b.y + currentBallRadius >= wall.y &&
+                            b.x >= currentBallRadius && b.x <= V_WIDTH - currentBallRadius) {
+                            b.vy = -b.vy;
+                            b.y = wall.y - currentBallRadius;
+                            playSound('bounce');
+                            break;
+                        }
+                    }
+                }
+
+                // Check Power-up Collection
+                for (let k = powerups.length - 1; k >= 0; k--) {
+                    const pu = powerups[k];
+                    if (Date.now() - pu.spawnTime < pu.collectibleDelay) continue;
+                    const dx = b.x - pu.x, dy = b.y - pu.y;
+                    if (Math.hypot(dx, dy) < currentBallRadius + 40) {
+                        applyPowerUp(pu);
+                        powerups.splice(k, 1);
+                    }
+                }
+
+                for (let i = blocks.length - 1; i >= 0; i--) {
+                    const bl = blocks[i];
+                    const { bx, by, bw, bh, centerX, centerY } = _blockBounds(bl, blockSize);
+
+                    if (b.x + currentBallRadius > bx && b.x - currentBallRadius < bx + bw &&
+                        b.y + currentBallRadius > by && b.y - currentBallRadius < by + bh) {
+                        
+                        if (bl.type === 'rotating') {
+                            const rcoll = _rotatingBlockCollision(bl, blockSize, b.x, b.y, currentBallRadius);
+                            if (!rcoll) continue;
+                            if (activeEffects.penetration <= 0) {
+                                const dot = b.vx * rcoll.nx + b.vy * rcoll.ny;
+                                b.vx -= 2 * dot * rcoll.nx;
+                                b.vy -= 2 * dot * rcoll.ny;
+                                b.x = rcoll.px + rcoll.nx * (currentBallRadius + 2);
+                                b.y = rcoll.py + rcoll.ny * (currentBallRadius + 2);
+                            } else {
+                                if (b.lastBlockHit === bl) continue;
+                                b.lastBlockHit = bl;
+                            }
+                            bl.hp -= currentDamage;
+                            bl.shake = 10;
+                            score += currentDamage;
+                            playSound('bounce');
+                            updateUI();
+                            explode(b.x, b.y, bl.color);
+                            if (bl.hp <= 0) {
+                                playSound('break');
+                                if (Math.random() < 0.1) spawnPowerUp(centerX, centerY);
+                                onFinishLineEndDestroyed(bl, blockSize);
+                                blocks.splice(i, 1);
+                            }
+                            break;
+                        }
+                        if (b.isBomb) {
+                            // Only the hit block is destroyed immediately
+                            destroyBlockInBlast(bl, blockSize);
+                            onFinishLineEndDestroyed(bl, blockSize);
+                            blocks.splice(i, 1);
+                            triggerBombExplosion(b.x, b.y);
+                            b.active = false;
+                            if (!b.temporary) {
+                                rechargingBalls.push({ timer: BALL_RECHARGE_MAX });
+                                if (isSearchingForLandingZone) {
+                                    nextLaunchX = Math.max(currentBallRadius, Math.min(V_WIDTH - currentBallRadius, b.x));
+                                    isSearchingForLandingZone = false;
+                                }
+                                updateUI();
+                            }
+                            break;
+                        }
+                        if (bl.type === 'plus' || bl.type === 'plusBonus') {
+                            const angle = -Math.PI * 0.25 - (Math.random() * Math.PI * 0.5);
+                            balls.push({
+                                x: centerX, y: centerY,
+                                vx: Math.cos(angle) * BALL_SPEED, vy: Math.sin(angle) * BALL_SPEED,
+                                active: true, lastBlockHit: null
+                            });
+                            onFinishLineEndDestroyed(bl, blockSize);
+                            inventory++;
+                            if (bl.type === 'plusBonus') ballsKilledByKiller = Math.max(0, ballsKilledByKiller - 1);
+                            playSound('collect'); updateUI(); blocks.splice(i, 1); continue;
+                        }
+                        if (bl.type === 'killer' && Math.random() < 0.5) {
+                            b.active = false;
+                            inventory = Math.max(1, inventory - 1);
+                            ballsKilledByKiller++;
+                            ballGhosts.push({ x: b.x, y: b.y, life: 1, maxLife: 120 });
+                            playSound('ballDestroyed');
+                            explodeBallDestroyed(b.x, b.y);
+                            bl.hp -= currentDamage;
+                            bl.shake = 10;
+                            score += currentDamage;
+                            updateUI();
+                            if (bl.hp <= 0) {
+                                playSound('break');
+                                if (Math.random() < 0.1) spawnPowerUp(centerX, centerY);
+                                onFinishLineEndDestroyed(bl, blockSize);
+                                blocks.splice(i, 1);
+                            }
+                            break;
+                        }
+
+                        // Reflection / Penetration logic
+                        const dx = b.x - centerX, dy = b.y - centerY;
+
+                        if (activeEffects.penetration <= 0) {
+                            if (Math.abs(dx / bw) > Math.abs(dy / bh)) b.vx *= -1; else b.vy *= -1;
+                        } else {
+                            if (b.lastBlockHit === bl) continue;
+                            b.lastBlockHit = bl;
+                        }
+
+                        if (bl.type === 'shielded' && shieldTimer > 0 && activeEffects.penetration <= 0) {
+                            bl.shieldHp -= currentDamage; bl.shake = 6; playSound('bounce');
+                            if (bl.shieldHp <= 0) {
+                                triggerShatter(bl);
+                                if (blocks.indexOf(bl) === -1) break;
+                            }
+                        } else {
+                            bl.hp -= currentDamage; bl.shake = 10; score += currentDamage; playSound('bounce'); updateUI();
+                            explode(b.x, b.y, bl.color);
+                            if (bl.hp <= 0) {
+                                playSound('break');
+                                if (Math.random() < 0.1) spawnPowerUp(centerX, centerY);
+                                onFinishLineEndDestroyed(bl, blockSize);
+                                blocks.splice(i, 1);
+                            }
+                        }
+                        break;
+                    }
+                }
+
+                if (b.y > V_HEIGHT - BOTTOM_MARGIN + 20) {
+                    b.active = false;
+                    if (!b.temporary) {
+                        rechargingBalls.push({ timer: BALL_RECHARGE_MAX });
+                        if (isSearchingForLandingZone) {
+                            nextLaunchX = Math.max(currentBallRadius, Math.min(V_WIDTH - currentBallRadius, b.x));
+                            isSearchingForLandingZone = false;
+                        }
+                        updateUI();
+                    }
+                }
+            }
+        }
+
+        function applyPowerUp(pu) {
+            playSound('powerup');
+            let name = "Bonus";
+            let color = "#fff";
+            switch(pu.type) {
+                case 'freeze': 
+                    activeEffects.freeze = EFFECT_DURATION_MAX; 
+                    name = "Time Freeze"; color = "#60a5fa";
+                    break;
+                case 'bigBall': 
+                    activeEffects.bigBall = EFFECT_DURATION_MAX; 
+                    name = "Lightning Ball"; color = "#fbbf24";
+                    break;
+                case 'penetration': 
+                    activeEffects.penetration = EFFECT_DURATION_MAX; 
+                    name = "Penetration"; color = "#f87171";
+                    break;
+                case 'gem': 
+                    score += 150; // Boosted gem value
+                    name = "+150 Gem"; color = "#34d399";
+                    updateUI();
+                    break;
+                case 'rewind': {
+                    const minTopRow = blocks.length > 0 ? Math.min(...blocks.map(b => b.row - (b.height || 1) + 1)) : 0;
+                    // Only skip when exactly 1 row visible (minTopRow === 1); allow rewind when blocks are higher (minTopRow < 1) or lower (minTopRow > 1)
+                    if (minTopRow !== MIN_ROW_VISIBLE_AFTER_REWIND) {
+                        activeEffects.rewind = REWIND_DURATION_MAX;
+                        rewindRampDownToZeroRemaining = REWIND_RAMP_DOWN_TO_ZERO_FRAMES;
+                        rewindRampUpRemaining = 0;
+                        name = "Rewind"; color = "#f472b6";
+                    } else {
+                        name = "";  // no effect — don't show floating text
+                    }
+                    break;
+                }
+                case 'oneWayWall':
+                    oneWayWalls.push({ y: pu.y, timer: EFFECT_DURATION_MAX });
+                    name = "One-Way Wall"; color = "#a78bfa";
+                    break;
+                case 'bomb':
+                    nextLaunchIsBomb = true;
+                    name = "Bomb Ready"; color = "#f97316";
+                    break;
+                case 'splitBall': {
+                    const deg15 = (15 * Math.PI) / 180;
+                    const toSplit = balls.filter(bb => bb.active);
+                    toSplit.forEach(bb => {
+                        const speed = Math.hypot(bb.vx, bb.vy) || BALL_SPEED;
+                        const angle = Math.atan2(bb.vy, bb.vx);
+                        const offsetA = (Math.random() * 2 - 1) * deg15; // -15° to +15°
+                        const offsetB = (Math.random() * 2 - 1) * deg15;
+                        bb.vx = speed * Math.cos(angle + offsetA);
+                        bb.vy = speed * Math.sin(angle + offsetA);
+                        balls.push({
+                            x: bb.x, y: bb.y,
+                            vx: speed * Math.cos(angle + offsetB),
+                            vy: speed * Math.sin(angle + offsetB),
+                            active: true, lastBlockHit: null, temporary: true
+                        });
+                    });
+                    name = "Split Ball"; color = "#64748b";
+                    break;
+                }
+            }
+            if (name) addFloatingText(pu.x, pu.y, name, color);
+        }
+
+        function explode(x, y, color) {
+            for (let i = 0; i < 6; i++) {
+                particles.push({
+                    x, y, vx: (Math.random() - 0.5) * 15, vy: (Math.random() - 0.5) * 15, life: 1, color, size: 8
+                });
+            }
+        }
+        function explodeBallDestroyed(x, y) {
+            const darkRed = '#7f1d1d';
+            const midRed = '#b91c1c';
+            for (let i = 0; i < 14; i++) {
+                const angle = (i / 14) * Math.PI * 2 + Math.random() * 0.5;
+                const speed = 8 + Math.random() * 18;
+                particles.push({
+                    x, y,
+                    vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
+                    life: 1, color: Math.random() < 0.5 ? darkRed : midRed, size: 6 + Math.random() * 10
+                });
+            }
+            for (let i = 0; i < 8; i++) {
+                particles.push({
+                    x, y, vx: (Math.random() - 0.5) * 22, vy: (Math.random() - 0.5) * 22, life: 1, color: '#fca5a5', size: 4 + Math.random() * 6
+                });
+            }
+        }
+
+        function draw() {
+            ctx.save(); ctx.scale(scale, scale);
+            const theme = BACKGROUND_THEMES[backgroundThemeIndex % BACKGROUND_THEMES.length];
+            const bgGrad = ctx.createRadialGradient(V_WIDTH / 2, V_HEIGHT / 2, 0, V_WIDTH / 2, V_HEIGHT / 2, Math.hypot(V_WIDTH, V_HEIGHT) / 2);
+            bgGrad.addColorStop(0, theme.canvas[0]);
+            bgGrad.addColorStop(0.4, theme.canvas[1]);
+            bgGrad.addColorStop(1, theme.canvas[2]);
+            ctx.fillStyle = bgGrad;
+            ctx.fillRect(0, 0, V_WIDTH, V_HEIGHT);
+            ctx.strokeStyle = 'rgba(255,255,255,0.1)'; ctx.lineWidth = 4;
+            ctx.beginPath(); ctx.moveTo(0, V_HEIGHT - BOTTOM_MARGIN + 25);
+            ctx.lineTo(V_WIDTH, V_HEIGHT - BOTTOM_MARGIN + 25); ctx.stroke();
+
+            const blockSize = V_WIDTH / COLS;
+            const effectiveQuality = getEffectiveQuality();
+
+            // Draw one-way walls (high: per-wall alpha; low: batched for performance)
+            if (oneWayWalls.length > 0) {
+                if (effectiveQuality === 'high') {
+                    oneWayWalls.forEach(wall => {
+                        const alpha = 0.4 + 0.3 * (wall.timer / EFFECT_DURATION_MAX);
+                        ctx.shadowColor = `rgba(167, 139, 250, ${alpha})`;
+                        ctx.shadowBlur = 14;
+                        ctx.strokeStyle = `rgba(167, 139, 250, ${alpha})`;
+                        ctx.lineWidth = 8;
+                        ctx.setLineDash([20, 15]);
+                        ctx.beginPath();
+                        ctx.moveTo(0, wall.y);
+                        ctx.lineTo(V_WIDTH, wall.y);
+                        ctx.stroke();
+                        ctx.setLineDash([]);
+                        ctx.shadowBlur = 0;
+                    });
+                } else {
+                    ctx.shadowColor = 'rgba(167, 139, 250, 0.7)';
+                    ctx.shadowBlur = 14;
+                    ctx.strokeStyle = 'rgba(167, 139, 250, 0.7)';
+                    ctx.lineWidth = 8;
+                    ctx.setLineDash([20, 15]);
+                    ctx.beginPath();
+                    oneWayWalls.forEach(wall => {
+                        ctx.moveTo(0, wall.y);
+                        ctx.lineTo(V_WIDTH, wall.y);
+                    });
+                    ctx.stroke();
+                    ctx.setLineDash([]);
+                    ctx.shadowBlur = 0;
+                }
+            }
+
+            // Draw expanding bomb blast wave (radiating outward)
+            blastWaves.forEach(wave => {
+                const alpha = 0.4 * (1 - wave.radius / wave.maxRadius);
+                if (alpha <= 0 || wave.radius < 10) return;
+                ctx.strokeStyle = `rgba(249, 115, 22, ${alpha})`;
+                ctx.lineWidth = 6;
+                ctx.beginPath();
+                ctx.arc(wave.centerX, wave.centerY, wave.radius, 0, Math.PI * 2);
+                ctx.stroke();
+            });
+
+            // Draw Power-ups
+            powerups.forEach(pu => {
+                const isGhost = Date.now() - pu.spawnTime < pu.collectibleDelay;
+                ctx.save();
+                ctx.translate(pu.x, pu.y);
+                const scaleS = 1 + Math.sin(Date.now() / 200) * 0.1;
+                ctx.scale(scaleS, scaleS);
+                ctx.globalAlpha = isGhost ? 0.3 : 1.0;
+                
+                let iconColor = "#fff";
+                if(pu.type === 'freeze') iconColor = "#60a5fa";
+                if(pu.type === 'bigBall') iconColor = "#fbbf24";
+                if(pu.type === 'penetration') iconColor = "#f87171";
+                if(pu.type === 'gem') iconColor = "#34d399";
+                if(pu.type === 'oneWayWall') iconColor = "#a78bfa";
+                if(pu.type === 'rewind') iconColor = "#f472b6";
+                if(pu.type === 'bomb') iconColor = "#f97316";
+                if(pu.type === 'splitBall') iconColor = "#64748b";
+
+                // Draw the power-up image if loaded, otherwise fall back to emoji
+                const img = powerupImages[pu.type];
+                const iconSize = 60;
+                if (img && img.complete && img.naturalWidth > 0) {
+                    ctx.shadowColor = iconColor;
+                    ctx.shadowBlur = 16;
+                    ctx.drawImage(img, -iconSize/2, -iconSize/2, iconSize, iconSize);
+                    ctx.shadowBlur = 0;
+                } else {
+                    // Fallback to gradient circle with emoji
+                    const puGrad = ctx.createRadialGradient(-8, -8, 0, 0, 0, 30);
+                    puGrad.addColorStop(0, "rgba(255,255,255,0.9)");
+                    puGrad.addColorStop(0.35, iconColor);
+                    if (iconColor.startsWith("#")) {
+                        const r = parseInt(iconColor.slice(1, 3), 16), g = parseInt(iconColor.slice(3, 5), 16), b = parseInt(iconColor.slice(5, 7), 16);
+                        puGrad.addColorStop(1, `rgba(${r},${g},${b},0.7)`);
+                    } else {
+                        puGrad.addColorStop(1, iconColor);
+                    }
+                    ctx.fillStyle = puGrad;
+                    ctx.beginPath();
+                    ctx.arc(0, 0, 30, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.shadowColor = iconColor;
+                    ctx.shadowBlur = 12;
+                    ctx.strokeStyle = "rgba(255,255,255,0.95)";
+                    ctx.lineWidth = 4;
+                    ctx.stroke();
+                    ctx.shadowBlur = 0;
+
+                    ctx.fillStyle = "#020617";
+                    ctx.font = "bold 32px system-ui";
+                    ctx.textAlign = "center";
+                    ctx.textBaseline = "middle";
+                    let sym = "?";
+                    if(pu.type === 'freeze') sym = "🕒";
+                    if(pu.type === 'bigBall') sym = "⚡";
+                    if(pu.type === 'penetration') sym = "⚡";
+                    if(pu.type === 'gem') sym = "💎";
+                    if(pu.type === 'oneWayWall') sym = "⬆";
+                    if(pu.type === 'rewind') sym = "⏪";
+                    if(pu.type === 'bomb') sym = "💣";
+                    if(pu.type === 'splitBall') sym = "✦";
+                    ctx.fillText(sym, 0, 0);
+                }
+                ctx.restore();
+            });
+
+            // Draw finish line strips (checkered band across width, held by end blocks)
+            const drawCheckeredRect = (x, y, w, h, cellSize) => {
+                const cols = Math.ceil(w / cellSize) + 1;
+                const rows = Math.ceil(h / cellSize) + 1;
+                for (let cy = 0; cy < rows; cy++) {
+                    for (let cx = 0; cx < cols; cx++) {
+                        const rx = x + cx * cellSize, ry = y + cy * cellSize;
+                        ctx.fillStyle = (cx + cy) % 2 === 0 ? '#f8fafc' : '#0f172a';
+                        ctx.fillRect(rx, ry, cellSize, cellSize);
+                    }
+                }
+            };
+            finishLines.forEach(fl => {
+                const stripHeight = 20;
+                const cellSize = 18;
+                let stripY, alpha = 1;
+                let broken = false;
+                if (fl.leftGone && fl.rightGone && fl.breakY != null) {
+                    alpha = 1 - fl.breakProgress;
+                    broken = true;
+                    if (alpha <= 0) return;
+                } else {
+                    const endBlock = blocks.find(b => b.type === 'finishLineEnd' && b.finishLineId === fl.id);
+                    if (!endBlock) return;
+                    const { by, bh } = _blockBounds(endBlock, blockSize);
+                    stripY = by + bh * 0.5;
+                }
+                ctx.save();
+                ctx.globalAlpha = alpha;
+                if (broken) {
+                    const segCount = 2;
+                    const segWidth = V_WIDTH / segCount;
+                    const p = fl.breakProgress;
+                    const fallDist = p * 90 + 0.5 * 120 * p * p;
+                    const blockSizeDraw = V_WIDTH / COLS;
+                    const pivotY = (fl.breakRow != null ? (fl.breakRow + 0.5) * blockSizeDraw + TOP_PADDING : fl.breakY) + fallDist;
+                    const rotAngle = p * 0.9;
+                    for (let s = 0; s < segCount; s++) {
+                        ctx.save();
+                        ctx.translate(s === 0 ? 0 : V_WIDTH, pivotY);
+                        ctx.rotate(s === 0 ? rotAngle : -rotAngle);
+                        ctx.translate(0, -stripHeight / 2);
+                        if (s === 1) ctx.translate(-segWidth, 0);
+                        drawCheckeredRect(0, 0, segWidth, stripHeight, cellSize);
+                        ctx.strokeStyle = 'rgba(0,0,0,0.35)';
+                        ctx.lineWidth = 1.5;
+                        ctx.strokeRect(0, 0, segWidth, stripHeight);
+                        ctx.restore();
+                    }
+                } else {
+                    drawCheckeredRect(0, stripY - stripHeight / 2, V_WIDTH, stripHeight, cellSize);
+                    ctx.strokeStyle = 'rgba(0,0,0,0.4)';
+                    ctx.lineWidth = 2;
+                    ctx.strokeRect(0, stripY - stripHeight / 2, V_WIDTH, stripHeight);
+                }
+                ctx.restore();
+            });
+
+            // Draw Blocks
+            blocks.forEach(bl => {
+                const w = bl.width || 1, h = bl.height || 1;
+                const widthVal = (w * blockSize) - 16, heightVal = (h * blockSize) - 16;
+                let shakeX = 0, shakeY = 0;
+                if (bl.shake > 0) { shakeX = (Math.random() - 0.5) * bl.shake; shakeY = (Math.random() - 0.5) * bl.shake; }
+                const x = bl.col * blockSize + 8 + shakeX;
+                const y = (bl.row - h + 1) * blockSize + TOP_PADDING + 8 + shakeY;
+                if (y + heightVal < -200 || y > V_HEIGHT + 200) return;
+
+                if (bl.type === 'finishLineEnd') {
+                    ctx.fillStyle = '#e2e8f0';
+                    ctx.beginPath();
+                    ctx.roundRect(x, y, widthVal, heightVal, 8);
+                    ctx.fill();
+                    ctx.strokeStyle = 'rgba(0,0,0,0.3)';
+                    ctx.lineWidth = 2;
+                    ctx.stroke();
+                    ctx.fillStyle = '#334155';
+                    ctx.font = 'bold 28px system-ui';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillText(Math.floor(bl.hp), x + widthVal / 2, y + heightVal / 2);
+                } else if (bl.type === 'plus') {
+                    const cx = x + widthVal/2, cy = y + heightVal/2, r = 18;
+                    const plusGrad = ctx.createRadialGradient(cx - 6, cy - 6, 0, cx, cy, r);
+                    plusGrad.addColorStop(0, '#34d399');
+                    plusGrad.addColorStop(0.6, '#10b981');
+                    plusGrad.addColorStop(1, '#059669');
+                    ctx.shadowColor = 'rgba(16, 185, 129, 0.6)';
+                    ctx.shadowBlur = 8;
+                    ctx.fillStyle = plusGrad;
+                    ctx.beginPath();
+                    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.shadowBlur = 0;
+                    ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+                    ctx.lineWidth = 4;
+                    ctx.stroke();
+                } else if (bl.type === 'plusBonus') {
+                    const cx = x + widthVal/2, cy = y + heightVal/2, r = 18;
+                    const bonusGrad = ctx.createRadialGradient(cx - 6, cy - 6, 0, cx, cy, r);
+                    bonusGrad.addColorStop(0, '#5eead4');
+                    bonusGrad.addColorStop(0.6, '#14b8a6');
+                    bonusGrad.addColorStop(1, '#0d9488');
+                    ctx.shadowColor = 'rgba(20, 184, 166, 0.7)';
+                    ctx.shadowBlur = 8;
+                    ctx.fillStyle = bonusGrad;
+                    ctx.beginPath();
+                    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.shadowBlur = 0;
+                    ctx.strokeStyle = 'rgba(255,255,255,0.95)';
+                    ctx.lineWidth = 4;
+                    ctx.stroke();
+                } else if (bl.type === 'rotating') {
+                    const { centerX: cx, centerY: cy } = _blockBounds(bl, blockSize);
+                    const size = blockSize - 16;
+                    const half = size / 2;
+                    const rot = bl.rotation || 0;
+                    ctx.save();
+                    ctx.translate(cx + (bl.shake ? (Math.random() - 0.5) * bl.shake : 0), cy + (bl.shake ? (Math.random() - 0.5) * bl.shake : 0));
+                    ctx.rotate(rot);
+                    ctx.fillStyle = bl.color;
+                    ctx.beginPath();
+                    ctx.roundRect(-half, -half, size, size, 15);
+                    ctx.fill();
+                    ctx.strokeStyle = 'rgba(255,255,255,0.25)';
+                    ctx.lineWidth = 2;
+                    ctx.stroke();
+                    ctx.rotate(-rot);
+                    ctx.fillStyle = 'rgba(255,255,255,0.9)';
+                    ctx.font = 'bold 28px system-ui';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillText(Math.floor(bl.hp), 0, 0);
+                    ctx.restore();
+                } else if (bl.type === 'killer') {
+                    const cx = x + widthVal / 2, cy = y + heightVal / 2;
+                    ctx.shadowColor = 'rgba(220, 38, 38, 0.7)';
+                    ctx.shadowBlur = 12;
+                    const blockGrad = ctx.createLinearGradient(x, y, x + widthVal, y + heightVal);
+                    blockGrad.addColorStop(0, '#1a0505');
+                    blockGrad.addColorStop(0.4, bl.color);
+                    blockGrad.addColorStop(0.6, bl.color);
+                    blockGrad.addColorStop(1, '#0d0202');
+                    ctx.fillStyle = blockGrad;
+                    ctx.beginPath();
+                    ctx.roundRect(x, y, widthVal, heightVal, 6);
+                    ctx.fill();
+                    ctx.shadowBlur = 0;
+                    ctx.strokeStyle = 'rgba(127, 29, 29, 0.95)';
+                    ctx.lineWidth = 3;
+                    ctx.stroke();
+                    ctx.strokeStyle = 'rgba(220, 38, 38, 0.5)';
+                    ctx.lineWidth = 1;
+                    ctx.strokeRect(x + 2, y + 2, widthVal - 4, heightVal - 4);
+                    ctx.fillStyle = 'rgba(248, 113, 113, 0.95)';
+                    ctx.font = 'bold 32px system-ui';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillText(Math.floor(bl.hp), cx, cy);
+                } else if (bl.type === 'block' || bl.type === 'shielded') {
+                    const useBlockGradient = effectiveQuality === 'high' || qualitySetting === 'high';
+                    if (useBlockGradient) {
+                        const blockGrad = ctx.createLinearGradient(x, y, x + widthVal, y + heightVal);
+                        blockGrad.addColorStop(0, _lightenHsl(bl.color, 18));
+                        blockGrad.addColorStop(0.5, bl.color);
+                        blockGrad.addColorStop(1, _darkenHsl(bl.color, 18));
+                        ctx.fillStyle = blockGrad;
+                    } else {
+                        ctx.fillStyle = bl.color;
+                    }
+                    ctx.beginPath();
+                    ctx.roundRect(x, y, widthVal, heightVal, 15);
+                    ctx.fill();
+                    ctx.strokeStyle = 'rgba(255,255,255,0.25)';
+                    ctx.lineWidth = 2;
+                    ctx.stroke();
+                    if (bl.type === 'shielded' && shieldTimer > 0) {
+                        const elapsed = SHIELD_DURATION_MAX - shieldTimer;
+                        const shieldScale = Math.min(1.2, 1 + elapsed / 20);
+                        const dimness = shieldTimer / SHIELD_DURATION_MAX; 
+                        const hpRatio = bl.shieldHp / bl.maxShieldHp;
+                        ctx.save();
+                        ctx.translate(x + widthVal/2, y + heightVal/2);
+                        ctx.scale(shieldScale, shieldScale);
+                        const r = Math.floor(34 * hpRatio + 239 * (1 - hpRatio)), g = Math.floor(211 * hpRatio + 68 * (1 - hpRatio)), b = Math.floor(238 * hpRatio + 68 * (1 - hpRatio));
+                        ctx.strokeStyle = `rgba(${r}, ${g}, ${b}, ${dimness * 0.8})`;
+                        ctx.lineWidth = 8; ctx.beginPath();
+                        ctx.roundRect(-widthVal/2 - 4, -heightVal/2 - 4, widthVal + 8, heightVal + 8, 20);
+                        ctx.stroke();
+                        ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${dimness * 0.2})`;
+                        ctx.fill(); ctx.restore();
+                    }
+                    ctx.fillStyle = 'rgba(255,255,255,0.9)';
+                    ctx.font = 'bold 36px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+                    ctx.fillText(Math.floor(bl.hp), x + widthVal/2, y + heightVal/2);
+                }
+            });
+
+            // Draw Power-up HUD
+            let barY = 250;
+            const barWidth = 150;
+            const barHeight = 12;
+            const barX = 30;
+
+            const drawEffectBar = (label, current, max, color) => {
+                if (current <= 0) return;
+                ctx.fillStyle = "rgba(15, 23, 42, 0.7)";
+                ctx.beginPath();
+                ctx.roundRect(barX, barY, barWidth, barHeight, 4);
+                ctx.fill();
+                
+                ctx.fillStyle = color;
+                ctx.beginPath();
+                ctx.roundRect(barX, barY, barWidth * (current / max), barHeight, 4);
+                ctx.fill();
+
+                ctx.font = "bold 18px system-ui";
+                ctx.fillStyle = "white";
+                ctx.textAlign = "left";
+                ctx.fillText(label, barX, barY - 8);
+                barY += 50;
+            };
+
+            drawEffectBar("FREEZE", activeEffects.freeze, EFFECT_DURATION_MAX, "#60a5fa");
+            drawEffectBar("REWIND", activeEffects.rewind, REWIND_DURATION_MAX, "#f472b6");
+            drawEffectBar("LIGHTNING", activeEffects.bigBall, EFFECT_DURATION_MAX, "#fbbf24");
+            drawEffectBar("PENETRATE", activeEffects.penetration, EFFECT_DURATION_MAX, "#f87171");
+            if (oneWayWalls.length > 0) {
+                const maxWallTimer = Math.max(...oneWayWalls.map(w => w.timer));
+                drawEffectBar("WALL", maxWallTimer, EFFECT_DURATION_MAX, "#a78bfa");
+            }
+
+            // Draw Balls
+            const currentBallRadius = activeEffects.bigBall > 0 ? BALL_RADIUS * 2 : BALL_RADIUS;
+            const ballBaseColor = activeEffects.penetration > 0 ? '#f87171' : '#38bdf8';
+            const lightningRadius = BALL_RADIUS * 3.2; // lightning effect radius (larger than ball)
+            function drawLightningEffect(cx, cy) {
+                const t = Date.now() * 0.008;
+                // Batch all segments into single paths: 2 stroke() calls instead of 32 (avoids state thrash + shadow cost)
+                ctx.strokeStyle = 'rgba(251, 191, 36, 0.85)';
+                ctx.lineWidth = 2;
+                ctx.shadowColor = '#fef08a';
+                ctx.shadowBlur = 6;
+                ctx.beginPath();
+                const n = 20;
+                for (let i = 0; i < n; i++) {
+                    const baseAngle = (i / n) * Math.PI * 2 + (Math.sin(t + i * 0.7) * 0.4);
+                    const jitter = (Math.sin(t * 3 + i * 1.3) * 0.5 + 0.5);
+                    const len = (BALL_RADIUS * 0.4 + jitter * lightningRadius * 0.6);
+                    const x0 = cx + Math.cos(baseAngle) * BALL_RADIUS * 0.3;
+                    const y0 = cy + Math.sin(baseAngle) * BALL_RADIUS * 0.3;
+                    const x1 = cx + Math.cos(baseAngle) * len;
+                    const y1 = cy + Math.sin(baseAngle) * len;
+                    ctx.moveTo(x0, y0);
+                    ctx.lineTo(x1, y1);
+                }
+                ctx.stroke();
+                ctx.shadowBlur = 0;
+                ctx.strokeStyle = 'rgba(254, 240, 138, 0.9)';
+                ctx.lineWidth = 1.5;
+                ctx.beginPath();
+                for (let i = 0; i < 12; i++) {
+                    const baseAngle = (i / 12) * Math.PI * 2 + t * 0.5;
+                    const len = BALL_RADIUS + (Math.sin(t * 4 + i * 2) * 0.5 + 0.5) * (lightningRadius - BALL_RADIUS) * 0.5;
+                    const x0 = cx + Math.cos(baseAngle) * BALL_RADIUS * 0.2;
+                    const y0 = cy + Math.sin(baseAngle) * BALL_RADIUS * 0.2;
+                    const x1 = cx + Math.cos(baseAngle) * len;
+                    const y1 = cy + Math.sin(baseAngle) * len;
+                    ctx.moveTo(x0, y0);
+                    ctx.lineTo(x1, y1);
+                }
+                ctx.stroke();
+            }
+            ctx.shadowColor = ballBaseColor;
+            ctx.shadowBlur = 14;
+            balls.forEach(b => {
+                if (!b.active) return;
+                const r = currentBallRadius;
+                const drawRadius = activeEffects.bigBall > 0 ? BALL_RADIUS : r; // lightning ball: draw normal size
+                const isBomb = b.isBomb;
+                const isLightning = activeEffects.bigBall > 0 && !isBomb;
+                if (isLightning) drawLightningEffect(b.x, b.y);
+                if (isBomb) {
+                    ctx.shadowColor = '#f97316';
+                    ctx.shadowBlur = 22;
+                    const bombGrad = ctx.createRadialGradient(b.x - drawRadius * 0.3, b.y - drawRadius * 0.3, 0, b.x, b.y, drawRadius);
+                    bombGrad.addColorStop(0, '#fef3c7');
+                    bombGrad.addColorStop(0.4, '#f97316');
+                    bombGrad.addColorStop(1, '#b91c1c');
+                    ctx.fillStyle = bombGrad;
+                } else if (isLightning) {
+                    ctx.shadowColor = '#fef08a';
+                    ctx.shadowBlur = 14;
+                    const lightningBallGrad = ctx.createRadialGradient(b.x - drawRadius * 0.3, b.y - drawRadius * 0.3, 0, b.x, b.y, drawRadius);
+                    lightningBallGrad.addColorStop(0, '#fef08a');
+                    lightningBallGrad.addColorStop(0.5, '#fbbf24');
+                    lightningBallGrad.addColorStop(1, '#f59e0b');
+                    ctx.fillStyle = lightningBallGrad;
+                } else if (b.temporary) {
+                    ctx.shadowColor = '#64748b';
+                    ctx.shadowBlur = 14;
+                    const tempGrad = ctx.createRadialGradient(b.x - drawRadius * 0.3, b.y - drawRadius * 0.3, 0, b.x, b.y, drawRadius);
+                    tempGrad.addColorStop(0, '#94a3b8');
+                    tempGrad.addColorStop(0.5, '#64748b');
+                    tempGrad.addColorStop(1, '#475569');
+                    ctx.fillStyle = tempGrad;
+                } else {
+                    const ballGrad = ctx.createRadialGradient(b.x - drawRadius * 0.3, b.y - drawRadius * 0.3, 0, b.x, b.y, drawRadius);
+                    ballGrad.addColorStop(0, activeEffects.penetration > 0 ? '#fca5a5' : '#7dd3fc');
+                    ballGrad.addColorStop(0.5, ballBaseColor);
+                    ballGrad.addColorStop(1, activeEffects.penetration > 0 ? '#dc2626' : '#0284c7');
+                    ctx.fillStyle = ballGrad;
+                }
+                ctx.beginPath();
+                ctx.arc(b.x, b.y, drawRadius, 0, Math.PI * 2);
+                ctx.fill();
+            });
+            ctx.shadowBlur = 0;
+
+            // Ball ghosts (pale, wobbly, grow and fade where a ball was killed)
+            // life goes 1 -> 0 over time, so lifeRatio = g.life (not life/maxLife)
+            const ghostT = Date.now() * 0.004;
+            ballGhosts.forEach((g, i) => {
+                const t = ghostT + i * 0.7;
+                const wobbleX = Math.sin(t) * 4 + Math.sin(t * 2.3) * 3;
+                const wobbleY = Math.cos(t * 1.1) * 4 + Math.cos(t * 1.7) * 3;
+                const gx = g.x + wobbleX;
+                const gy = g.y + wobbleY;
+                const lifeRatio = Math.max(0, g.life);
+                const scale = 0.85 + (1 - lifeRatio) * 1.15;
+                const r = (BALL_RADIUS + 8) * scale;
+                const alpha = lifeRatio * 0.72;
+                const ghostGrad = ctx.createRadialGradient(gx - r * 0.2, gy - r * 0.2, 0, gx, gy, r);
+                ghostGrad.addColorStop(0, `rgba(220, 238, 255, ${alpha})`);
+                ghostGrad.addColorStop(0.4, `rgba(200, 225, 255, ${alpha * 0.7})`);
+                ghostGrad.addColorStop(0.75, `rgba(180, 210, 255, ${alpha * 0.25})`);
+                ghostGrad.addColorStop(1, 'rgba(180, 210, 255, 0)');
+                ctx.fillStyle = ghostGrad;
+                ctx.beginPath();
+                ctx.arc(gx, gy, r, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.strokeStyle = `rgba(255, 255, 255, ${alpha * 0.4})`;
+                ctx.lineWidth = 2;
+                ctx.stroke();
+            });
+
+            // Barrel of the gun: tapered shape following aim, behind trajectory
+            const canLaunch = globalCooldownCurrent === 0 && getReadyBallsCount() > 0;
+            const trajColor = canLaunch ? 'rgba(255,255,255,0.5)' : 'rgba(239, 68, 68, 0.5)';
+            if (isDragging && currentAim && ballsToSpawn === 0) {
+                const ax = currentAim.x, ay = currentAim.y;
+                const perpX = -ay, perpY = ax;
+                const barrelLength = 65;
+                const baseHalf = currentBallRadius;
+                const tipHalf = 4;
+                const bx = launchX, by = launchY;
+                const baseLx = bx + perpX * baseHalf, baseLy = by + perpY * baseHalf;
+                const baseRx = bx - perpX * baseHalf, baseRy = by - perpY * baseHalf;
+                const tipCx = bx + ax * barrelLength, tipCy = by + ay * barrelLength;
+                const tipLx = tipCx + perpX * tipHalf, tipLy = tipCy + perpY * tipHalf;
+                const tipRx = tipCx - perpX * tipHalf, tipRy = tipCy - perpY * tipHalf;
+                ctx.beginPath();
+                ctx.moveTo(baseLx, baseLy);
+                ctx.lineTo(baseRx, baseRy);
+                ctx.lineTo(tipRx, tipRy);
+                ctx.lineTo(tipLx, tipLy);
+                ctx.closePath();
+                const barrelGrad = ctx.createLinearGradient(bx, by, tipCx, tipCy);
+                barrelGrad.addColorStop(0, '#1e293b');
+                barrelGrad.addColorStop(0.35, '#334155');
+                barrelGrad.addColorStop(0.7, '#475569');
+                barrelGrad.addColorStop(1, '#64748b');
+                ctx.fillStyle = barrelGrad;
+                ctx.fill();
+                ctx.strokeStyle = 'rgba(148, 163, 184, 0.85)';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+                ctx.strokeStyle = 'rgba(255,255,255,0.25)';
+                ctx.lineWidth = 1;
+                ctx.beginPath();
+                ctx.moveTo(baseLx, baseLy);
+                ctx.lineTo(tipLx, tipLy);
+                ctx.stroke();
+            }
+
+            // Trajectory (optional; off by default, enable in pause menu)
+            if (showPredictionLine && isDragging && currentAim && ballsToSpawn === 0) {
+                ctx.setLineDash([10, 15]);
+                ctx.shadowColor = trajColor;
+                ctx.shadowBlur = 8;
+                ctx.strokeStyle = trajColor;
+                ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(launchX, launchY);
+                let tx = launchX, ty = launchY, tvx = currentAim.x * 24, tvy = currentAim.y * 24;
+                const maxSteps = 2000;
+                for (let i = 0; i < maxSteps; i++) {
+                    tx += tvx; ty += tvy;
+                    if (tx < currentBallRadius || tx > V_WIDTH - currentBallRadius) tvx *= -1;
+                    if (ty < currentBallRadius) tvy *= -1;
+                    if (tvy > 0) {
+                        for (const wall of oneWayWalls) {
+                            if (ty - currentBallRadius <= wall.y && ty + currentBallRadius >= wall.y &&
+                                tx >= currentBallRadius && tx <= V_WIDTH - currentBallRadius) {
+                                tvy = -tvy;
+                                ty = wall.y - currentBallRadius;
+                                break;
+                            }
+                        }
+                    }
+                    let hit = false;
+                    for (const bl of blocks) {
+                        if (bl.type === 'plus' || bl.type === 'plusBonus') continue;
+                        const { bx, by, bw, bh } = _blockBounds(bl, blockSize);
+                        if (tx > bx && tx < bx + bw && ty > by && ty < by + bh) { if(activeEffects.penetration <= 0) hit = true; break; }
+                    }
+                    ctx.lineTo(tx, ty);
+                    if (hit || ty > V_HEIGHT - BOTTOM_MARGIN) break;
+                }
+                ctx.stroke();
+                ctx.shadowBlur = 0;
+                ctx.setLineDash([]);
+            }
+
+            // Particles: high = radial gradient (better look); low = solid (faster)
+            particles.forEach(p => {
+                ctx.globalAlpha = p.life;
+                const s = p.size || 8;
+                const half = s / 2;
+                const cx = p.x + half, cy = p.y + half;
+                if (effectiveQuality === 'high') {
+                    const partGrad = ctx.createRadialGradient(cx - half * 0.3, cy - half * 0.3, 0, cx, cy, half);
+                    partGrad.addColorStop(0, 'rgba(255,255,255,0.9)');
+                    partGrad.addColorStop(0.4, p.color || '#94a3b8');
+                    partGrad.addColorStop(1, 'rgba(0,0,0,0)');
+                    ctx.fillStyle = partGrad;
+                } else {
+                    ctx.fillStyle = p.color || '#94a3b8';
+                }
+                ctx.beginPath();
+                ctx.arc(cx, cy, half, 0, Math.PI * 2);
+                ctx.fill();
+            });
+            ctx.globalAlpha = 1;
+
+            // Floating Text (font and shadow set once; only alpha/fillStyle/text vary per item)
+            if (floatingTexts.length > 0) {
+                ctx.font = "bold 40px system-ui";
+                ctx.textAlign = "center";
+                ctx.textBaseline = "middle";
+                ctx.shadowColor = "rgba(0,0,0,0.8)";
+                ctx.shadowBlur = 6;
+                ctx.strokeStyle = "rgba(0,0,0,0.5)";
+                ctx.lineWidth = 3;
+                floatingTexts.forEach(ft => {
+                    ctx.globalAlpha = ft.life;
+                    ctx.strokeText(ft.text, ft.x, ft.y);
+                    ctx.fillStyle = ft.color;
+                    ctx.fillText(ft.text, ft.x, ft.y);
+                });
+                ctx.shadowBlur = 0;
+                ctx.globalAlpha = 1;
+            }
+
+            // Level announcement ("Level 2", "Level 3", ...) front and center
+            if (levelAnnouncement && Date.now() < levelAnnouncement.until) {
+                const alpha = Math.min(1, (levelAnnouncement.until - Date.now()) / 400);
+                ctx.save();
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.font = 'bold 80px system-ui';
+                ctx.shadowColor = 'rgba(0,0,0,0.9)';
+                ctx.shadowBlur = 12;
+                ctx.strokeStyle = 'rgba(0,0,0,0.6)';
+                ctx.lineWidth = 4;
+                ctx.globalAlpha = alpha;
+                const levelText = 'Level ' + levelAnnouncement.level;
+                ctx.strokeText(levelText, V_WIDTH / 2, V_HEIGHT / 2);
+                ctx.fillStyle = 'rgba(255,255,255,0.95)';
+                ctx.fillText(levelText, V_WIDTH / 2, V_HEIGHT / 2);
+                ctx.restore();
+            }
+
+            // Base UI (launch area: normal size; bomb/lightning/blue by state)
+            const readyCount = getReadyBallsCount();
+            const baseDrawR = activeEffects.bigBall > 0 ? BALL_RADIUS + 6 : currentBallRadius + 6;
+            if (readyCount > 0 || isDragging) {
+                if (nextLaunchIsBomb) {
+                    if (activeEffects.bigBall > 0) drawLightningEffect(launchX, launchY);
+                    ctx.shadowColor = '#f97316';
+                    ctx.shadowBlur = 22;
+                    const bombBaseGrad = ctx.createRadialGradient(launchX - baseDrawR * 0.3, launchY - baseDrawR * 0.3, 0, launchX, launchY, baseDrawR);
+                    bombBaseGrad.addColorStop(0, '#fef3c7');
+                    bombBaseGrad.addColorStop(0.4, '#f97316');
+                    bombBaseGrad.addColorStop(1, '#b91c1c');
+                    ctx.fillStyle = bombBaseGrad;
+                } else if (activeEffects.bigBall > 0) {
+                    drawLightningEffect(launchX, launchY);
+                    ctx.shadowColor = '#fef08a';
+                    ctx.shadowBlur = 14;
+                    const lightningBaseGrad = ctx.createRadialGradient(launchX - baseDrawR * 0.3, launchY - baseDrawR * 0.3, 0, launchX, launchY, baseDrawR);
+                    lightningBaseGrad.addColorStop(0, '#fef08a');
+                    lightningBaseGrad.addColorStop(0.5, '#fbbf24');
+                    lightningBaseGrad.addColorStop(1, '#f59e0b');
+                    ctx.fillStyle = lightningBaseGrad;
+                } else {
+                    const baseColor = !canLaunch && isDragging ? '#ef4444' : '#0ea5e9';
+                    const baseGrad = ctx.createRadialGradient(launchX - baseDrawR * 0.3, launchY - baseDrawR * 0.3, 0, launchX, launchY, baseDrawR);
+                    baseGrad.addColorStop(0, !canLaunch && isDragging ? '#fca5a5' : '#38bdf8');
+                    baseGrad.addColorStop(0.5, baseColor);
+                    baseGrad.addColorStop(1, !canLaunch && isDragging ? '#b91c1c' : '#0369a1');
+                    ctx.shadowColor = baseColor;
+                    ctx.shadowBlur = 16;
+                    ctx.fillStyle = baseGrad;
+                }
+                ctx.beginPath();
+                ctx.arc(launchX, launchY, baseDrawR, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.shadowBlur = 0;
+                ctx.strokeStyle = 'rgba(255,255,255,0.95)';
+                ctx.lineWidth = 5;
+                ctx.stroke();
+            }
+
+            if (nextLaunchX !== null && Math.abs(nextLaunchX - launchX) > 5) {
+                if (activeEffects.bigBall > 0) drawLightningEffect(nextLaunchX, launchY);
+                ctx.globalAlpha = 0.6;
+                if (activeEffects.bigBall > 0) {
+                    ctx.shadowColor = '#fef08a';
+                    ctx.shadowBlur = 12;
+                    const nextGrad = ctx.createRadialGradient(nextLaunchX - baseDrawR * 0.3, launchY - baseDrawR * 0.3, 0, nextLaunchX, launchY, baseDrawR);
+                    nextGrad.addColorStop(0, '#fef08a');
+                    nextGrad.addColorStop(0.5, '#fbbf24');
+                    nextGrad.addColorStop(1, '#f59e0b');
+                    ctx.fillStyle = nextGrad;
+                } else {
+                    const nextGrad = ctx.createRadialGradient(nextLaunchX - baseDrawR * 0.3, launchY - baseDrawR * 0.3, 0, nextLaunchX, launchY, baseDrawR);
+                    nextGrad.addColorStop(0, '#34d399');
+                    nextGrad.addColorStop(0.5, '#10b981');
+                    nextGrad.addColorStop(1, '#059669');
+                    ctx.shadowColor = 'rgba(16, 185, 129, 0.7)';
+                    ctx.shadowBlur = 12;
+                    ctx.fillStyle = nextGrad;
+                }
+                ctx.beginPath();
+                ctx.arc(nextLaunchX, launchY, baseDrawR, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.shadowBlur = 0;
+                ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+                ctx.stroke();
+                ctx.globalAlpha = 1.0;
+            }
+            // Debug overlay (drawn on separate canvas above pause button)
+            debugCtx.clearRect(0, 0, debugOverlay.width, debugOverlay.height);
+            if (debugMode) {
+                debugCtx.save();
+                debugCtx.scale(scale, scale);
+                const groundLineY = V_HEIGHT - BOTTOM_MARGIN;
+                debugCtx.strokeStyle = 'rgba(248, 113, 113, 0.9)';
+                debugCtx.lineWidth = 2;
+                debugCtx.setLineDash([8, 8]);
+                debugCtx.beginPath();
+                debugCtx.moveTo(0, groundLineY);
+                debugCtx.lineTo(V_WIDTH, groundLineY);
+                debugCtx.stroke();
+                debugCtx.setLineDash([]);
+                debugCtx.font = '12px monospace';
+                debugCtx.fillStyle = '#f87171';
+                debugCtx.textAlign = 'left';
+                debugCtx.fillText(`Ground (Y=${groundLineY})`, 10, groundLineY - 4);
+
+                const groundPixelYDebug = V_HEIGHT - BOTTOM_MARGIN;
+                const blockSizeDebug = V_WIDTH / COLS;
+                const triggerTypes = ['block', 'shielded', 'finishLineEnd', 'rotating', 'killer'];
+                const blocksAtRisk = blocks.filter(b => triggerTypes.includes(b.type)).map(b => {
+                    const blockBottomY = (b.row + 1) * blockSizeDebug + TOP_PADDING;
+                    return { b, blockBottomY, past: blockBottomY >= groundPixelYDebug, dist: blockBottomY - groundPixelYDebug };
+                }).filter(x => x.past || x.dist > -80);
+                const debugPanelHeight = 310 + 60 + Math.min(blocksAtRisk.length, 6) * 22 + (blocksAtRisk.length > 6 ? 22 : 0);
+
+                debugCtx.fillStyle = 'rgba(0, 0, 0, 0.85)';
+                debugCtx.fillRect(V_WIDTH - 220, 10, 210, debugPanelHeight);
+                debugCtx.strokeStyle = '#38bdf8';
+                debugCtx.lineWidth = 2;
+                debugCtx.strokeRect(V_WIDTH - 220, 10, 210, debugPanelHeight);
+
+                debugCtx.font = 'bold 28px monospace';
+                debugCtx.fillStyle = currentFps >= 100 ? '#f87171' : currentFps >= 70 ? '#fbbf24' : '#34d399';
+                debugCtx.textAlign = 'left';
+                debugCtx.fillText(`FPS: ${currentFps}`, V_WIDTH - 205, 45);
+
+                debugCtx.font = '18px monospace';
+                debugCtx.fillStyle = '#94a3b8';
+                debugCtx.fillText(`DPR: ${window.devicePixelRatio.toFixed(1)}`, V_WIDTH - 205, 72);
+                debugCtx.fillText(`Scale: ${frameScale.toFixed(2)}`, V_WIDTH - 205, 97);
+
+                // Power-up hotkeys
+                debugCtx.fillStyle = '#64748b';
+                debugCtx.fillText(`─── Power-ups ───`, V_WIDTH - 205, 125);
+                debugCtx.font = '16px monospace';
+                debugCtx.fillStyle = '#60a5fa';
+                debugCtx.fillText(`1: Freeze`, V_WIDTH - 205, 148);
+                debugCtx.fillStyle = '#f472b6';
+                debugCtx.fillText(`2: Rewind`, V_WIDTH - 205, 168);
+                debugCtx.fillStyle = '#fbbf24';
+                debugCtx.fillText(`3: Lightning Ball`, V_WIDTH - 205, 188);
+                debugCtx.fillStyle = '#f87171';
+                debugCtx.fillText(`4: Penetration`, V_WIDTH - 205, 208);
+                debugCtx.fillStyle = '#34d399';
+                debugCtx.fillText(`5: Gem`, V_WIDTH - 205, 228);
+                debugCtx.fillStyle = '#a78bfa';
+                debugCtx.fillText(`6: One-Way Wall`, V_WIDTH - 205, 248);
+                debugCtx.fillStyle = '#f97316';
+                debugCtx.fillText(`7: Bomb`, V_WIDTH - 205, 268);
+                debugCtx.fillStyle = '#64748b';
+                debugCtx.fillText(`8: Split Ball`, V_WIDTH - 205, 288);
+
+                // Ground / blocks (game-over debug)
+                let y = 310;
+                debugCtx.fillStyle = '#f87171';
+                debugCtx.font = 'bold 14px monospace';
+                debugCtx.fillText(`─── Ground / blocks ───`, V_WIDTH - 205, y);
+                y += 22;
+                debugCtx.font = '12px monospace';
+                debugCtx.fillStyle = '#94a3b8';
+                debugCtx.fillText(`Ground Y: ${groundPixelYDebug}`, V_WIDTH - 205, y);
+                y += 18;
+                debugCtx.fillText(`Past/near (${blocksAtRisk.length}):`, V_WIDTH - 205, y);
+                y += 18;
+                blocksAtRisk.slice(0, 6).forEach((x) => {
+                    debugCtx.fillStyle = x.past ? '#f87171' : '#fbbf24';
+                    debugCtx.fillText(`${x.b.type} row=${x.b.row.toFixed(2)} bottomY=${Math.round(x.b.blockBottomY)} ${x.past ? 'PAST!' : `(${Math.round(x.dist)}px above)`}`, V_WIDTH - 205, y);
+                    y += 22;
+                });
+                if (blocksAtRisk.length > 6) {
+                    debugCtx.fillStyle = '#94a3b8';
+                    debugCtx.fillText(`... +${blocksAtRisk.length - 6} more`, V_WIDTH - 205, y);
+                }
+                debugCtx.restore();
+            }
+
+            ctx.restore();
+            _applyFreezeVisuals(freezeVisualT);
+        }
+
+        function getVPos(e) {
+            const rect = canvas.getBoundingClientRect();
+            const clientX = (e.touches ? e.touches[0].clientX : e.clientX);
+            const clientY = (e.touches ? e.touches[0].clientY : e.clientY);
+            return { x: (clientX - rect.left) / scale, y: (clientY - rect.top) / scale };
+        }
+
+        const handleStart = (e) => {
+            if (isTutorialActive || paused || gameOver || rollingBack) return;
+            initAudio(); if (ballsToSpawn > 0) return;
+            if (nextLaunchX !== null) { launchX = nextLaunchX; nextLaunchX = null; }
+            isDragging = true; updateAim(e); updateUI();
+        };
+
+        function updateAim(e) {
+            const pos = getVPos(e);
+            const dx = pos.x - launchX, dy = pos.y - launchY;
+            if (Math.hypot(dx, dy) < DEADZONE) { currentAim = null; return; }
+            const angle = Math.atan2(dy, dx);
+            const constrained = Math.max(Math.min(angle, -0.15), -Math.PI + 0.15);
+            currentAim = { x: Math.cos(constrained), y: Math.sin(constrained) };
+        }
+
+        const handleEnd = () => {
+            if (isDragging && currentAim) {
+                const ready = getReadyBallsCount();
+                if (ready > 0 && globalCooldownCurrent === 0) {
+                    hasStarted = true; ballsToSpawn = ready; activeFiringAim = { ...currentAim };
+                    spawnCooldown = 0; globalCooldownCurrent = GLOBAL_COOLDOWN_MAX; isSearchingForLandingZone = true;
+                }
+            }
+            isDragging = false; currentAim = null; updateUI();
+        };
+
+        canvas.addEventListener('mousedown', handleStart);
+        window.addEventListener('mousemove', (e) => isDragging && updateAim(e));
+        window.addEventListener('mouseup', handleEnd);
+        canvas.addEventListener('touchstart', (e) => { e.preventDefault(); handleStart(e); }, { passive: false });
+        window.addEventListener('touchmove', (e) => { e.preventDefault(); updateAim(e); }, { passive: false });
+        window.addEventListener('touchend', handleEnd);
+
+        loadPowerupImages();
+
+        function loop(timestamp) {
+            // FPS calculation
+            frameCount++;
+            if (timestamp - lastFpsTime >= 1000) {
+                currentFps = frameCount;
+                frameCount = 0;
+                lastFpsTime = timestamp;
+            }
+            
+            // Delta time calculation (normalized to 60fps)
+            if (lastFrameTime === 0) lastFrameTime = timestamp;
+            deltaTime = (timestamp - lastFrameTime) / 1000; // seconds
+            deltaTime = Math.min(deltaTime, 0.1); // cap to prevent huge jumps
+            frameScale = deltaTime * 60; // scale factor: 1.0 at 60fps, 0.5 at 120fps
+            lastFrameTime = timestamp;
+            
+            update();
+            draw();
+            requestAnimationFrame(loop);
+        }
+        window.onload = () => { if (isLooping) return; resize(); setup(); isLooping = true; loop(); };
+        window.addEventListener('resize', () => { resize(); });
+        window.addEventListener('resize', resize);
+    </script>
+</body>
+</html>

@@ -574,7 +574,7 @@
                     <ul>
                         <li><strong style="color:#60a5fa">Time Freeze</strong> — Blocks stop moving for a few seconds so you can clear the board.</li>
                         <li><strong style="color:#f472b6">Rewind</strong> — Blocks travel upward for a few seconds, giving you breathing room.</li>
-                        <li><strong style="color:#fbbf24">Lightning Ball</strong> — Balls are surrounded by lightning and deal triple damage to blocks.</li>
+                        <li><strong style="color:#fbbf24">Lightning Ball</strong> — Balls are surrounded by lightning and deal triple damage to blocks and 10× damage to shields.</li>
                         <li><strong style="color:#f87171">Penetration</strong> — Balls pass through blocks without bouncing, damaging multiple blocks in a row.</li>
                         <li><strong style="color:#34d399">Gem</strong> — Instant +150 score when collected.</li>
                         <li><strong style="color:#a78bfa">One-Way Wall</strong> — A horizontal wall appears at the height you collect it. Balls pass through going up but bounce when going down.</li>
@@ -2016,7 +2016,8 @@
                         }
 
                         if (bl.type === 'shielded' && shieldTimer > 0 && activeEffects.penetration <= 0) {
-                            bl.shieldHp -= currentDamage; bl.shake = 6; playSound('bounce');
+                            const shieldDamage = activeEffects.bigBall > 0 ? currentDamage * 10 : currentDamage;
+                            bl.shieldHp -= shieldDamage; bl.shake = 6; playSound('bounce');
                             if (bl.shieldHp <= 0) {
                                 const overflow = Math.max(0, -bl.shieldHp);
                                 bl.shieldHp = 0;

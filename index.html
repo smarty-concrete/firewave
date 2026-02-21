@@ -1016,6 +1016,14 @@
                         });
                         break;
                     }
+                    case '0': {
+                        gameLevel += 1;
+                        level += 10;
+                        inventory += 10;
+                        backgroundThemeIndex++;
+                        applyBackgroundTheme();
+                        break;
+                    }
                 }
             }
             if (e.key === 'Escape' && !isTutorialActive) {
@@ -1123,6 +1131,7 @@
             rollingBack = false;
             continuesUsed = 0;
             backgroundThemeIndex = 0;
+            gameLevel = 1;
             gameoverOverlay.classList.remove('visible');
             blocks = []; score = 0; level = 1; inventory = 3; 
             launchX = V_WIDTH / 2; balls = []; rechargingBalls = [];
@@ -1468,7 +1477,7 @@
                     target.hp -= damage;
                     target.shake = 15; 
                     explode(tc.centerX, tc.centerY, target.color);
-                    if (target.hp <= 0) {
+                    if (target.hp < 1) {
                         score += 1;
                         playSound('break');
                         onFinishLineEndDestroyed(target, blockSize);
@@ -1754,7 +1763,7 @@
                             const particleX = bx + Math.random() * bw;
                             explode(particleX, wall.y, bl.color);
                         }
-                        if (bl.hp <= 0) {
+                        if (bl.hp < 1) {
                             score += 1;
                             playSound('break');
                             const { centerX, centerY } = _blockBounds(bl, blockSize);
@@ -1778,7 +1787,8 @@
                 if (fl.leftGone && fl.rightGone && fl.breakY != null) {
                     if (!fl.gemsSpawned) {
                         fl.gemsSpawned = true;
-                        levelAnnouncement = { level: Math.floor(fl.milestone / 10) + 1, until: Date.now() + 1800 };
+                        gameLevel = Math.floor(fl.milestone / 10) + 1;
+                        levelAnnouncement = { level: gameLevel, until: Date.now() + 1800 };
                         backgroundThemeIndex++;
                         applyBackgroundTheme();
                         activeEffects.rewind = REWIND_DURATION_MAX;
@@ -1818,28 +1828,6 @@
             };
             const offendingBlocks = blocks.filter(blockTouchesGround);
             if (offendingBlocks.length > 0) {
-                console.warn('[Game Over Debug] Triggered by block(s) that reported touching ground:', {
-                    groundPixelY,
-                    blockSize,
-                    TOP_PADDING,
-                    BOTTOM_MARGIN,
-                    V_HEIGHT,
-                    blocks: offendingBlocks.map(b => {
-                        const h = b.height || 1;
-                        const blockBottomY = (b.row + 1) * blockSize + TOP_PADDING;
-                        return {
-                            type: b.type,
-                            row: b.row,
-                            height: h,
-                            col: b.col,
-                            width: b.width,
-                            blockBottomY,
-                            groundPixelY,
-                            pastBy: blockBottomY - groundPixelY,
-                            rawBlock: { ...b }
-                        };
-                    })
-                });
                 playSound('gameover');
                 gameOver = true;
                 gameoverScoreEl.textContent = score;
@@ -1960,7 +1948,7 @@
                             playSound('bounce');
                             updateUI();
                             explode(b.x, b.y, bl.color);
-                            if (bl.hp <= 0) {
+                            if (bl.hp < 1) {
                                 playSound('break');
                                 if (Math.random() < 0.1) spawnPowerUp(centerX, centerY);
                                 onFinishLineEndDestroyed(bl, blockSize);
@@ -2008,7 +1996,7 @@
                             bl.shake = 10;
                             score += currentDamage;
                             updateUI();
-                            if (bl.hp <= 0) {
+                            if (bl.hp < 1) {
                                 playSound('break');
                                 if (Math.random() < 0.1) spawnPowerUp(centerX, centerY);
                                 onFinishLineEndDestroyed(bl, blockSize);
@@ -2030,13 +2018,24 @@
                         if (bl.type === 'shielded' && shieldTimer > 0 && activeEffects.penetration <= 0) {
                             bl.shieldHp -= currentDamage; bl.shake = 6; playSound('bounce');
                             if (bl.shieldHp <= 0) {
+                                const overflow = Math.max(0, -bl.shieldHp);
+                                bl.shieldHp = 0;
+                                bl.hp -= overflow;
+                                score += overflow;
+                                if (overflow > 0) { explode(b.x, b.y, bl.color); updateUI(); }
                                 triggerShatter(bl);
+                                if (bl.hp < 1) {
+                                    playSound('break');
+                                    if (Math.random() < 0.1) spawnPowerUp(centerX, centerY);
+                                    onFinishLineEndDestroyed(bl, blockSize);
+                                    blocks.splice(i, 1);
+                                }
                                 if (blocks.indexOf(bl) === -1) break;
                             }
                         } else {
                             bl.hp -= currentDamage; bl.shake = 10; score += currentDamage; playSound('bounce'); updateUI();
                             explode(b.x, b.y, bl.color);
-                            if (bl.hp <= 0) {
+                            if (bl.hp < 1) {
                                 playSound('break');
                                 if (Math.random() < 0.1) spawnPowerUp(centerX, centerY);
                                 onFinishLineEndDestroyed(bl, blockSize);
@@ -2859,7 +2858,7 @@
                     const blockBottomY = (b.row + 1) * blockSizeDebug + TOP_PADDING;
                     return { b, blockBottomY, past: blockBottomY >= groundPixelYDebug, dist: blockBottomY - groundPixelYDebug };
                 }).filter(x => x.past || x.dist > -80);
-                const debugPanelHeight = 310 + 60 + Math.min(blocksAtRisk.length, 6) * 22 + (blocksAtRisk.length > 6 ? 22 : 0);
+                const debugPanelHeight = 332 + 60 + Math.min(blocksAtRisk.length, 6) * 22 + (blocksAtRisk.length > 6 ? 22 : 0);
 
                 debugCtx.fillStyle = 'rgba(0, 0, 0, 0.85)';
                 debugCtx.fillRect(V_WIDTH - 220, 10, 210, debugPanelHeight);
@@ -2897,9 +2896,11 @@
                 debugCtx.fillText(`7: Bomb`, V_WIDTH - 205, 268);
                 debugCtx.fillStyle = '#64748b';
                 debugCtx.fillText(`8: Split Ball`, V_WIDTH - 205, 288);
+                debugCtx.fillStyle = '#22c55e';
+                debugCtx.fillText(`0: +1 game level, +10 balls`, V_WIDTH - 205, 308);
 
                 // Ground / blocks (game-over debug)
-                let y = 310;
+                let y = 332;
                 debugCtx.fillStyle = '#f87171';
                 debugCtx.font = 'bold 14px monospace';
                 debugCtx.fillText(`─── Ground / blocks ───`, V_WIDTH - 205, y);
